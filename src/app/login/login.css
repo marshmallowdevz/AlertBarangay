@@ -53,8 +53,7 @@
 .ab-login .landing-welcome { display: flex; flex-direction: column; align-items: center; min-height: 560px; padding: 36px 32px 160px; text-align: center; }
 .ab-login .welcome-mark { width: 92px; height: 92px; border-radius: 26px; }
 .ab-login .welcome-brand { margin: 12px 0 0; color: #d7a0b1; font-size: 18px; font-weight: 800; letter-spacing: .08em; }
-.ab-login .landing-welcome h2 { margin: 34px 0 0; color: var(--rose); font-size: clamp(38px, 4vw, 50px); font-weight: 900; line-height: 1.1; }
-.ab-login .welcome-subtitle { margin: 6px 0 26px; color: var(--muted); font-size: 16px; }
+.ab-login .landing-welcome h2 { margin: 34px 0 26px; color: var(--rose); font-size: clamp(38px, 4vw, 50px); font-weight: 900; line-height: 1.1; }
 .ab-login .welcome-actions { position: relative; z-index: 1; display: grid; width: 100%; gap: 14px; }
 .ab-login .welcome-button, .ab-login .submit {      width: 100%; min-height: 58px; padding: 16px; border: 0; border-radius: 999px;
       background: var(--pill); color: #fff7f9; cursor: pointer;
@@ -121,10 +120,9 @@
 .ab-login .waves { height: 80px; }
 .ab-login .landing-welcome-wrap { flex: 1; align-items: start; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); background: var(--bg); }
 .ab-login .landing-welcome { min-height: 470px; padding: 30px 24px 140px; }
-.ab-login .welcome-subtitle { display: none; }
 .ab-login .landing-welcome .welcome-actions { margin-top: 18px; }
 .ab-login .welcome-mark { width: 78px; height: 78px; border-radius: 23px; }
-.ab-login .landing-welcome h2 { margin-top: 24px; }
+.ab-login .landing-welcome h2 { margin: 24px 0 0; }
 .ab-login.is-auth { display: flex; align-items: center; justify-content: center; background: var(--bg); }
 .ab-login.is-auth > .hero-panel { display: none; }
 .ab-login .sign-in-panel { width: min(100%, 460px); margin: calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); padding: 22px 22px 112px; border-radius: 30px; }
@@ -191,6 +189,7 @@
 }
 @media (min-width: 901px) {
   .ab-login[data-auth-mode="sign-in"] .roles { display: grid; }
+  .ab-login[data-auth-mode="sign-in"] .mode-prompt { display: none; }
 }
 .ab-login .official-note span { display: block; max-width: 340px; margin: 0 auto; text-align: center; font-size: 13px; line-height: 1.5; opacity: .85; }
 .ab-login .submit.is-loading { cursor: wait; opacity: .85; transform: none; }
@@ -198,6 +197,61 @@
 
 /* Language picker on the sign-in screens */
 .ab-login{position:relative}
-.ab-login .login-lang{position:absolute;top:14px;right:14px;z-index:20;background:#ffffff14;color:#f6dde5;border-color:#ffffff33;backdrop-filter:blur(6px)}
-.ab-login .login-lang select option{color:#231815;background:#fff}
-.ab-login .login-lang:focus-within{outline-color:#d4a843}
+.ab-login .login-lang{position:absolute;top:16px;right:16px;z-index:20}
+.ab-login .login-lang .language-trigger{
+  min-height:38px;
+  padding:0 13px 0 12px;
+  gap:8px;
+  border:1px solid rgba(224,181,194,.24);
+  border-radius:999px;
+  background:rgba(48,15,27,.72);
+  color:#f9edf1;
+  box-shadow:0 8px 22px rgba(0,0,0,.28);
+  backdrop-filter:blur(12px);
+}
+.ab-login .login-lang .language-icon{color:#d28da3}
+.ab-login .login-lang .language-chevron{color:#d8b7c2}
+.ab-login .login-lang .language-trigger:hover{
+  background:rgba(68,21,39,.86);
+  border-color:rgba(224,181,194,.42);
+}
+.ab-login .login-lang.is-open .language-trigger{
+  background:rgba(68,21,39,.92);
+  border-color:rgba(224,181,194,.48);
+  box-shadow:0 10px 26px rgba(0,0,0,.35);
+}
+.ab-login .login-lang .language-trigger:focus-visible{
+  outline:none;
+  border-color:rgba(241,208,217,.65);
+  box-shadow:0 0 0 3px rgba(224,181,194,.26),0 8px 22px rgba(0,0,0,.28);
+}
+.ab-login .login-lang .language-menu{
+  min-width:158px;
+  padding:6px;
+  border:1px solid rgba(224,181,194,.22);
+  border-radius:16px;
+  background:linear-gradient(160deg,rgba(56,18,33,.96),rgba(34,10,19,.98));
+  box-shadow:0 18px 44px rgba(0,0,0,.48);
+  backdrop-filter:blur(16px);
+}
+.ab-login .login-lang .language-option{
+  min-height:38px;
+  padding:0 11px;
+  border-radius:10px;
+  color:#ead2da;
+  font-size:13px;
+}
+.ab-login .login-lang .language-option:hover{
+  background:rgba(255,255,255,.08);
+  color:#fff7f9;
+}
+.ab-login .login-lang .language-option:focus-visible{
+  outline:2px solid #e0b5c2;
+  outline-offset:-2px;
+}
+.ab-login .login-lang .language-option.selected{
+  background:linear-gradient(135deg,rgba(210,141,163,.26),rgba(122,42,61,.42));
+  color:#fff7f9;
+  font-weight:700;
+}
+.ab-login .login-lang .language-check{color:#f1d0d9}

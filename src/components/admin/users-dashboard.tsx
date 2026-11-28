@@ -6,9 +6,8 @@ import { CircleAlert, Edit3, KeyRound, Plus, Search, Trash2, Users, X, Eye, EyeO
 import type { ManagedUser, UserDraft, UserRole } from "@/types/user";
 import { cleanUserMetadataLabel } from "@/lib/admin/user-labels";
 import { LoadingButton } from "@/components/ui/loading-button";
-
-type UserGroup = "all" | "residents" | "officials";
-type InitialFilters = { role: string; status: string; group: UserGroup };
+import { useModalDismiss } from "@/lib/hooks/use-dismiss";
+import { defaultUserFilters, userFiltersQuery, type UserFilters, type UserGroup } from "@/lib/admin/user-filters";
 type DialogState = { type: "create" } | { type: "edit"; user: ManagedUser } | { type: "password"; user: ManagedUser } | { type: "delete"; user: ManagedUser } | null;
 const emptyDraft: UserDraft = { email: "", password: "", full_name: "", role: "resident", position: "" };
 const previewUsers: ManagedUser[] = [
@@ -28,14 +27,14 @@ function dateText(value: string) {
   return new Intl.DateTimeFormat("en-PH", { year: "numeric", month: "short", day: "numeric" }).format(new Date(value));
 }
 
-export function UsersDashboard({ currentUserId, previewMode = false, initialFilters = { role: "all", status: "all", group: "all" } }: { currentUserId: string; previewMode?: boolean; initialFilters?: InitialFilters }) {
+export function UsersDashboard({ currentUserId, previewMode = false, initialFilters = defaultUserFilters }: { currentUserId: string; previewMode?: boolean; initialFilters?: UserFilters }) {
   const router = useRouter();
   const pathname = usePathname();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<UserGroup>(initialFilters.group);
-  const [role, setRole] = useState(initialFilters.role);
-  const [status, setStatus] = useState(initialFilters.status);
+  const [role, setRole] = useState<UserFilters["role"]>(initialFilters.role);
+  const [status, setStatus] = useState<UserFilters["status"]>(initialFilters.status);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -61,13 +60,8 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
     setStatus(initialFilters.status);
   }
 
-  function syncFilters(next: InitialFilters) {
-    const params = new URLSearchParams(window.location.search);
-    for (const key of ["role", "status", "group"]) params.delete(key);
-    if (next.role !== "all") params.set("role", next.role);
-    if (next.status !== "all") params.set("status", next.status);
-    if (next.group !== "all") params.set("group", next.group);
-    const query = params.toString();
+  function syncFilters(next: UserFilters) {
+    const query = userFiltersQuery(next, new URLSearchParams(window.location.search));
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
@@ -118,25 +112,30 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
   }, [dialog]);
 
   function openCreate() { setDraft(emptyDraft); setDialogError(""); setActiveStatus(true); setShowTemporaryPassword(false); setDialog({ type: "create" }); }
+  // Switching tabs manually starts that tab fresh: its default role and no status filter.
   function selectGroup(nextGroup: UserGroup) {
+    if (nextGroup === group) return;
     const nextRole = nextGroup === "residents" ? "resident" : "all";
-    setGroup(nextGroup);
-    setRole(nextRole);
-    syncFilters({ group: nextGroup, role: nextRole, status });
+    setGroup(nextGroup); setRole(nextRole); setStatus("all");
+    syncFilters({ group: nextGroup, role: nextRole, status: "all" });
   }
   function clearFilters() {
     setGroup("all"); setRole("all"); setStatus("all");
-    syncFilters({ group: "all", role: "all", status: "all" });
+    syncFilters(defaultUserFilters);
   }
 
-  const activeFilterLabel = role !== "all"
-    ? `Showing: ${role === "admin" ? "Admins" : role === "official" ? "Officials" : "Residents / users"}`
-    : status !== "all" ? `Showing: ${status === "active" ? "Active accounts" : "Disabled accounts"}`
-      : group !== "all" ? `Showing: ${group === "residents" ? "Residents" : "Officials & admins"}` : "";
+  const activeFilterParts = [
+    group === "residents" ? "Residents" : group === "officials" ? "Officials & admins" : "",
+    group !== "residents" && role !== "all" ? (role === "admin" ? "Admins" : role === "official" ? "Officials" : "Residents / users") : "",
+    status === "active" ? "Active accounts" : status === "disabled" ? "Disabled accounts" : "",
+  ].filter(Boolean);
+  const activeFilterLabel = activeFilterParts.length ? `Showing: ${activeFilterParts.join(" · ")}` : "";
   function openEdit(user: ManagedUser) {
     setDraft({ email: user.email, password: "", full_name: user.full_name, role: user.role, position: cleanUserMetadataLabel(user.position) ?? "" });
     setDialogError(""); setActiveStatus(user.is_active); setShowTemporaryPassword(false); setDialog({ type: "edit", user });
   }
+  // Escape or a backdrop press closes the dialog, except while a request is in flight.
+  const dialogBackdrop = useModalDismiss(dialog !== null, closeDialog, { busy: saving });
   function closeDialog() { if (!saving) { setDialog(null); setDialogError(""); setPassword(""); setConfirmPassword(""); setShowPassword(false); setShowConfirmPassword(false); setShowTemporaryPassword(false); } }
 
   async function saveUser(event: FormEvent<HTMLFormElement>) {
@@ -200,14 +199,14 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
       {activeFilterLabel && <div className="active-filter-banner"><strong>{activeFilterLabel}</strong><button type="button" onClick={clearFilters}>Show all accounts</button></div>}
       <div className="panel-header"><div className="panel-heading"><h2 className="section-title">{group === "all" ? "All accounts" : group === "residents" ? "Residents" : "Officials and admins"}</h2><p>Review account details, roles, and access status.</p></div>
         <div className="filters"><div className="search-wrap"><Search size={15} /><input className="search-input" aria-label="Search users" placeholder="Search name or email..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-          <select className="filter-select" aria-label="Filter by role" value={role} onChange={(e) => { setRole(e.target.value); syncFilters({ group, role: e.target.value, status }); }}>
+          <select className="filter-select" aria-label="Filter by role" value={role} onChange={(e) => { const next = e.target.value as UserFilters["role"]; setRole(next); syncFilters({ group, role: next, status }); }}>
             {group === "all" && <option value="all">All roles</option>}
             {group === "officials" && <option value="all">All official roles</option>}
             {(group === "all" || group === "officials") && <option value="admin">Admins</option>}
             {(group === "all" || group === "officials") && <option value="official">Officials</option>}
             {(group === "all" || group === "residents") && <option value="resident">Residents</option>}
           </select>
-          <select className="filter-select" aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); syncFilters({ group, role, status: e.target.value }); }}><option value="all">All status</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
+          <select className="filter-select" aria-label="Filter by status" value={status} onChange={(e) => { const next = e.target.value as UserFilters["status"]; setStatus(next); syncFilters({ group, role, status: next }); }}><option value="all">All status</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
         </div>
       </div>
       {loading ? <div className="loading-state" aria-label="Loading user accounts"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div> : loadError ? <div className="empty-state"><div className="empty-icon"><CircleAlert size={20} /></div><strong>Couldn&apos;t load accounts</strong><p>{loadError}</p><button className="button secondary" style={{ marginTop: 14 }} onClick={() => void loadUsers()}>Try again</button></div> : users.length === 0 ? <div className="empty-state"><div className="empty-icon"><Users size={20} /></div><strong>{search || role !== "all" || status !== "all" ? "No matching accounts" : "No accounts yet"}</strong><p>{search || role !== "all" || status !== "all" ? "Try changing your filters or search terms." : "Create an account to get started."}</p>{!previewMode && !search && role === "all" && status === "all" && <button className="button primary" style={{ marginTop: 14 }} onClick={openCreate}><Plus size={15} />Create account</button>}</div> : <>
@@ -223,7 +222,7 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
     </section>
 
     {toast && <div className="toast" role="status">{toast}</div>}
-    {dialog && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeDialog(); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    {dialog && <div className="modal-backdrop" role="presentation" {...dialogBackdrop}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <header className="modal-head"><div><h2 id="dialog-title">{dialogTitle}</h2><p>{dialog.type === "create" ? "Add a new person to the dashboard." : dialog.type === "edit" ? "Update this user's details and access." : dialog.type === "password" ? `Set a new sign-in password for ${dialog.user.email}.` : "This action permanently removes dashboard access."}</p></div><button className="close-button" aria-label="Close dialog" onClick={closeDialog}><X size={16} /></button></header>
       {(dialog.type === "create" || dialog.type === "edit") && <form onSubmit={saveUser}>
         <div className="modal-body"><div className="modal-subsection"><p className="modal-subsection-title">Account details</p><div className="form-grid">

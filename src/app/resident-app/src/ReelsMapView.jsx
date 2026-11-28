@@ -3,18 +3,28 @@ import { ArrowLeft, Check, Copy, LocateFixed, MapPin, Plus, Radio, X } from "luc
 import { supabase } from "./supabaseClient";
 import { createVideoThumbnail, getVideoDuration, INCIDENT_MEDIA_LIMITS, prepareIncidentImage } from "./incidentMedia";
 import MediaSourceChooser from "./MediaSourceChooser";
+import { incidentIconSvg } from "./incidentIcons";
 import "./ReelsMapView.css";
 
+// The icon is what tells types apart (eight colors can't all be distinguished, especially with
+// color blindness); color only reinforces it. `ink` is the icon color that stays readable on the fill.
 const INCIDENT_TYPES = [
-  { key: "fire", label: "Fire", color: "#e54949", glyph: "\u{1F525}" },
-  { key: "medical", label: "Medical", color: "#e95b8a", glyph: "+" },
-  { key: "flood", label: "Flood", color: "#358fd1", glyph: "\u2248" },
-  { key: "accident", label: "Accident", color: "#e99b37", glyph: "A" },
-  { key: "electrical_hazard", label: "Electrical Hazard", color: "#c9a227", glyph: "\u26A1" },
-  { key: "garbage_collection", label: "Garbage Collection", color: "#3aa66a", glyph: "\u25A0" },
-  { key: "road_damage", label: "Road Damage", color: "#8d69d8", glyph: "\u25CF" },
-  { key: "water_problems", label: "Water Problems", color: "#1f7a99", glyph: "\u2248" },
+  { key: "fire", label: "Fire", color: "#e5484d", ink: "#ffffff" },
+  { key: "medical", label: "Medical", color: "#ee7fac", ink: "#3b0d1d" },
+  { key: "flood", label: "Flood", color: "#257de0", ink: "#ffffff" },
+  { key: "accident", label: "Accident", color: "#5b6573", ink: "#ffffff" },
+  { key: "electrical_hazard", label: "Electrical Hazard", color: "#f2a600", ink: "#2b1a00" },
+  { key: "garbage_collection", label: "Garbage Collection", color: "#008a17", ink: "#ffffff" },
+  { key: "road_damage", label: "Road Damage", color: "#6a4ce2", ink: "#ffffff" },
+  { key: "water_problems", label: "Water Problems", color: "#00a3a3", ink: "#ffffff" },
 ];
+// Shown for any type this list doesn't know, instead of mislabeling it as one of the above.
+const OTHER_TYPE = { key: "other", label: "Other", color: "#8a7a80", ink: "#ffffff" };
+
+/** Type icon in a colored badge, as an HTML string (Leaflet markers and popups are built from strings). */
+function typeBadgeHtml(type, className) {
+  return `<span class="${className}" style="--type-color:${type.color};--type-ink:${type.ink}">${incidentIconSvg(type.key)}</span>`;
+}
 
 const DEFAULT_CENTER = [10.31, 123.95];
 const MEDIA_BUCKET = "incident-media";
@@ -74,7 +84,7 @@ async function loadLeaflet() {
 }
 
 function typeInfo(type) {
-  return INCIDENT_TYPES.find((item) => item.key === type) || INCIDENT_TYPES[0];
+  return INCIDENT_TYPES.find((item) => item.key === type) || OTHER_TYPE;
 }
 
 function relativeTime(iso) {
@@ -99,14 +109,22 @@ function popupContent(incident, thumbnailUrl) {
   const wrapper = document.createElement("article");
   wrapper.className = "incident-popup";
 
+  // Reports have no title field, so the type is the heading (as on Reels cards). The EID is a
+  // reporter's tracking code and is left off the public map.
+  const type = typeInfo(incident.type);
+  const heading = document.createElement("div");
+  heading.className = "incident-popup-heading";
+  // The badge markup is built only from our own constants, never from report data.
+  heading.innerHTML = typeBadgeHtml(type, "incident-popup-badge");
   const title = document.createElement("strong");
-  title.className = "incident-popup-eid";
-  title.textContent = incident.eid;
-  wrapper.append(title);
+  title.className = "incident-popup-title";
+  title.textContent = type.label;
+  heading.append(title);
+  wrapper.append(heading);
 
   const detail = document.createElement("p");
   detail.className = "incident-popup-type";
-  detail.textContent = `${typeInfo(incident.type).label} · ${relativeTime(incident.created_at)}`;
+  detail.textContent = relativeTime(incident.created_at);
   wrapper.append(detail);
 
   const description = document.createElement("p");
@@ -267,6 +285,17 @@ export default function ReelsMapView({
           spiderfyOnMaxZoom: true,
           disableClusteringAtZoom: 16,
           maxClusterRadius: 48,
+          // Brand-colored count bubbles instead of the plugin's green/yellow/orange defaults,
+          // which read like a status scale.
+          iconCreateFunction: (group) => {
+            const count = group.getChildCount();
+            const size = count < 10 ? 36 : count < 100 ? 42 : 48;
+            return L.divIcon({
+              className: "incident-cluster-wrap",
+              html: `<span class="incident-cluster">${count}</span>`,
+              iconSize: [size, size],
+            });
+          },
         });
         map.addLayer(cluster);
         mapRef.current = map;
@@ -378,12 +407,12 @@ export default function ReelsMapView({
       const marker = L.marker([incident.lat, incident.lng], {
         icon: L.divIcon({
           className: "incident-marker-wrap",
-          html: `<span class="incident-marker" style="--marker-color:${type.color}"><i>${type.glyph}</i></span>`,
+          html: typeBadgeHtml(type, "incident-marker"),
           iconSize: [32, 40],
           iconAnchor: [16, 39],
           popupAnchor: [0, -38],
         }),
-        title: `${type.label}: ${incident.eid}`,
+        title: `${type.label} · ${relativeTime(incident.created_at)}`,
         alt: `${type.label} incident marker`,
       });
       marker.on("click", async () => {
@@ -771,9 +800,15 @@ export default function ReelsMapView({
       )}
 
       <div className={`reels-map-bottom-bar ${locationPicking ? "location-picking" : ""}`}>
-        <div className="reels-map-legend" aria-label="Incident marker types">
-          {INCIDENT_TYPES.map((type) => <span key={type.key}><i style={{ backgroundColor: type.color }} />{type.label}</span>)}
-        </div>
+        <ul className="reels-map-legend" aria-label="Incident marker types">
+          {INCIDENT_TYPES.map((type) => (
+            <li key={type.key}>
+              {/* Same badge as the map markers; the markup comes only from our own icon constants. */}
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: typeBadgeHtml(type, "legend-badge") }} />
+              {type.label}
+            </li>
+          ))}
+        </ul>
         {!reportOpen && !submittedEid && (
           <button type="button" className="reels-map-report" onClick={openReport}>
             <Plus size={19} /> Report Emergency

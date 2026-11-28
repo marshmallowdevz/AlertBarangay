@@ -33,6 +33,21 @@ describe("report analytics", () => {
     expect(result.withoutGps).toBe(1);
     expect(result.daily).toHaveLength(7);
     expect(result.daily.reduce((sum, day) => sum + day.count, 0)).toBe(3);
+    // Per type: fire responses took 6 and 10 minutes; one fire report was resolved after 60.
+    expect(result.response.byType).toEqual([
+      { type: "fire", medianFirstResponseMinutes: 8, averageFirstResponseMinutes: 8, medianResolveMinutes: 60, count: 2 },
+    ]);
+  });
+
+  it("averages differ from medians when response times are skewed", () => {
+    const incidents = ["a", "b", "c"].map((id) => ({ id, type: "medical", status: "responding", lat: null, lng: null, created_at: at(0) }));
+    const history = [
+      { incident_id: "a", new_status: "responding", created_at: at(5) },
+      { incident_id: "b", new_status: "responding", created_at: at(10) },
+      { incident_id: "c", new_status: "responding", created_at: at(90) },
+    ];
+    const [medical] = computeAnalytics(incidents, history, 7, new Date(at(100))).response.byType;
+    expect(medical).toMatchObject({ medianFirstResponseMinutes: 10, averageFirstResponseMinutes: 35, medianResolveMinutes: null, count: 3 });
   });
 
   it("formats durations", () => {

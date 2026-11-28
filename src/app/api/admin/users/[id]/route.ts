@@ -77,7 +77,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
     const { error: auditError } = await admin.from("audit_logs").insert({
       actor_id: access.actor.id, target_user_id: id, action: "user.update",
-      details: { email, role, is_active: body.is_active, position, password_changed: Boolean(password) },
+      // previous_* lets analytics tell role updates apart from status changes.
+      details: {
+        email, role, is_active: body.is_active, position, password_changed: Boolean(password),
+        previous_role: priorProfile?.role ?? null,
+        previous_is_active: !target.user.banned_until || new Date(target.user.banned_until).getTime() <= Date.now(),
+      },
     });
     if (auditError) {
       if (priorProfile) await admin.from("profiles").upsert(priorProfile);

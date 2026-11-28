@@ -107,24 +107,41 @@
 }
 .reels-map-bottom-bar.location-picking { display: none; }
 
+/* Sized to its content (not the full width) so it reads as a key, with Report Emergency at the right. */
 .reels-map-legend {
   position: static;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: none;
-  padding: 9px 11px;
+  max-width: 760px;
+  margin: 0 auto 0 0;
+  padding: 8px 12px;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 7px 14px;
+  list-style: none;
   border: 1px solid rgba(90, 15, 36, .12);
-  border-radius: 12px;
-  background: rgba(255, 253, 249, .8);
+  border-radius: 14px;
+  color: #3a2c31;
+  background: rgba(255, 253, 249, .92);
   box-shadow: 0 4px 16px rgba(35, 12, 20, .12);
-  backdrop-filter: blur(6px);
-  font-size: .68rem;
+  backdrop-filter: blur(10px);
+  font-size: .7rem;
+  font-weight: 600;
 }
-.reels-map-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.reels-map-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.reels-map-legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.reels-map-legend li > span { display: contents; }
+
+/* Type badge: the same icon-on-color appears in the legend, the markers and the popup. */
+.legend-badge, .incident-popup-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--type-ink);
+  background: var(--type-color);
+}
+.legend-badge { width: 18px; height: 18px; }
+.legend-badge svg { width: 11px; height: 11px; }
 
 .incident-marker-wrap, .report-pin-wrap { border: 0; background: transparent; }
 .incident-marker {
@@ -133,22 +150,71 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  border: 3px solid #fff;
+  border: 2.5px solid #fff;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
-  color: white;
-  background: var(--marker-color);
+  color: var(--type-ink);
+  background: var(--type-color);
   box-shadow: 0 3px 9px rgba(0, 0, 0, .34);
+  transition: transform .15s ease;
 }
-.incident-marker i { display: block; transform: rotate(45deg); font-size: 16px; font-style: normal; font-weight: 900; line-height: 1; }
+.incident-marker svg { width: 16px; height: 16px; transform: rotate(45deg); }
+.leaflet-marker-icon:hover .incident-marker, .leaflet-marker-icon:focus-visible .incident-marker { transform: rotate(-45deg) scale(1.12); }
+
+/* Cluster bubbles in the brand color, sized by count in JS. */
+.incident-cluster-wrap { border: 0; background: transparent; }
+.incident-cluster {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(255, 255, 255, .92);
+  border-radius: 50%;
+  color: #fff;
+  background: #7b1c3b;
+  box-shadow: 0 0 0 5px rgba(123, 28, 59, .22), 0 4px 12px rgba(35, 12, 20, .3);
+  font-size: .82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .report-pin { position: relative; display: block; width: 28px; height: 28px; box-sizing: border-box; border: 3px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #751a39; box-shadow: 0 3px 9px rgba(0, 0, 0, .35); }
 .report-pin span { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; }
 
 .incident-popup { min-width: 165px; color: #2d2226; font-family: inherit; }
-.incident-popup-eid { display: block; color: #681932; font-size: .93rem; }
-.incident-popup p { margin: 6px 0; line-height: 1.35; font-size: .82rem; }
-.incident-popup-type { color: #77676d; font-size: .73rem !important; }
-.incident-status { display: inline-block; padding: 4px 8px; border-radius: 20px; background: #f5ebee; color: #801d3c; font-size: .72rem; font-weight: 750; }
+.incident-popup-heading { display: flex; align-items: center; gap: 8px; padding-right: 22px; }
+.incident-popup-title { color: #4a1124; font-size: 1rem; font-weight: 800; line-height: 1.25; }
+.incident-popup p { margin: 6px 0; line-height: 1.4; font-size: .82rem; overflow-wrap: anywhere; }
+.incident-popup-type { margin-top: 3px !important; color: #77676d; font-size: .73rem !important; font-weight: 600; }
+.incident-popup-badge { width: 26px; height: 26px; }
+.incident-popup-badge svg { width: 15px; height: 15px; }
+.reels-map-canvas .leaflet-popup-content-wrapper { box-shadow: 0 10px 30px rgba(35, 12, 20, .25); }
+/* Leaflet's default × is tiny and grey; give it a real hit area and readable color. */
+.reels-map-canvas .leaflet-popup-close-button {
+  top: 8px !important;
+  right: 8px !important;
+  width: 26px !important;
+  height: 26px !important;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #7a5b66 !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+}
+.reels-map-canvas .leaflet-popup-close-button:hover,
+.reels-map-canvas .leaflet-popup-close-button:focus-visible { color: #5a0f24 !important; background: rgba(123, 28, 59, .1); }
+.ab-resident-app .incident-status {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #f5ebee;
+  color: #801d3c;
+  font-size: .72rem;
+  font-weight: 750;
+  text-transform: none;
+  letter-spacing: normal;
+}
 .incident-status-responding { background: #fff2d8; color: #8e5913; }
 .incident-status-resolved { background: #e4f2e7; color: #2c713c; }
 .incident-popup-image { display: block; width: 100%; max-height: 150px; margin-top: 9px; object-fit: cover; border-radius: 8px; }
@@ -267,7 +333,13 @@ html[data-theme="dark"] .reels-map-canvas .leaflet-popup-content-wrapper,
 html[data-theme="dark"] .reels-map-canvas .leaflet-popup-tip { color: #f5edf0; background: #282229; }
 html[data-theme="dark"] .incident-popup,
 html[data-theme="dark"] .incident-popup-type { color: #f1e7eb; }
-html[data-theme="dark"] .incident-popup-eid { color: #ffc1d3; }
+html[data-theme="dark"] .incident-popup-title { color: #ffd6e2; }
+html[data-theme="dark"] .incident-popup-type { color: #c9b7be; }
+html[data-theme="dark"] .reels-map-canvas .leaflet-popup-content-wrapper { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+html[data-theme="dark"] .reels-map-canvas .leaflet-popup-close-button { color: #d7c3ca !important; }
+html[data-theme="dark"] .reels-map-canvas .leaflet-popup-close-button:hover,
+html[data-theme="dark"] .reels-map-canvas .leaflet-popup-close-button:focus-visible { color: #fff !important; background: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .incident-cluster { border-color: rgba(40, 34, 41, .9); background: #a8325a; box-shadow: 0 0 0 5px rgba(168, 50, 90, .28), 0 4px 12px rgba(0, 0, 0, .45); }
 
 @media (max-width: 600px) {
   .reels-map-header { left: 10px; gap: 7px; }
@@ -275,7 +347,9 @@ html[data-theme="dark"] .incident-popup-eid { color: #ffc1d3; }
   .reels-map-offline { font-size: .68rem; }
   .reels-map-tools { top: max(68px, calc(env(safe-area-inset-top) + 59px)); right: 11px; }
   .reels-map-bottom-bar { right: 10px; bottom: calc(100px + env(safe-area-inset-bottom)); left: 10px; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
-  .reels-map-legend { width: 100%; padding: 7px 9px; gap: 6px 9px; font-size: .62rem; }
+  .reels-map-legend { width: 100%; max-width: none; margin: 0; padding: 7px 9px; gap: 6px 10px; font-size: .64rem; }
+  .legend-badge { width: 16px; height: 16px; }
+  .legend-badge svg { width: 10px; height: 10px; }
   .reels-map-report { align-self: flex-end; min-height: 44px; padding: 0 12px; font-size: .8rem; }
   .incident-report-panel { top: auto; right: 8px; bottom: max(94px, calc(env(safe-area-inset-bottom) + 88px)); width: calc(100% - 16px); max-height: min(66dvh, 560px); padding: 16px; border-radius: 16px; }
   .incident-location-picker-banner { bottom: max(166px, calc(env(safe-area-inset-bottom) + 156px)); width: calc(100% - 20px); padding: 9px 10px; }

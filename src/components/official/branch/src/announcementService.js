@@ -1,70 +1,56 @@
 import { supabase } from './supabaseClient';
 
-const announcementColumns = 'id, title, body, created_at, is_published, published_at';
+// Writes go through the server so it can check permissions and record who posted.
+const API = '/api/official/announcements';
+const FALLBACK_AUTHOR = 'Barangay';
+
+function fromApi(row) {
+  return { ...row, author: row.author?.name || FALLBACK_AUTHOR, author_role: row.author?.role ?? null };
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+    cache: 'no-store',
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'The announcement request failed.');
+  return result;
+}
 
 export async function listAnnouncements() {
-  const { data, error } = await supabase
-    .from('announcements')
-    .select(announcementColumns)
-    .eq('is_published', true)
-    .order('published_at', { ascending: false });
-
-  if (error) throw error;
-  return (data ?? []).map((row) => ({ ...row, author: 'Barangay', is_archived: false }));
+  const { announcements } = await request(API);
+  return (announcements ?? []).map(fromApi);
 }
 
-export async function createAnnouncement({ title, body, author }) {
-  const { data, error } = await supabase
-    .from('announcements')
-    .insert({ title, body, author })
-    .select(announcementColumns)
-    .single();
-
-  if (error) throw error;
-  return data;
-}
-
-export async function deleteAnnouncement(id) {
-  const { data, error } = await supabase
-    .from('announcements')
-    .delete()
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
-
-  if (error) throw error;
-  if (!data) throw new Error('No announcement was deleted. It may already be gone, or the latest announcement permissions migration has not been applied.');
+export async function createAnnouncement({ title, body }) {
+  const { announcement } = await request(API, { method: 'POST', body: JSON.stringify({ title, body }) });
+  return fromApi(announcement);
 }
 
 export async function updateAnnouncement({ id, title, body }) {
-  const { data, error } = await supabase
-    .from('announcements')
-    .update({ title, body })
-    .eq('id', id)
-    .select(announcementColumns)
-    .single();
-
-  if (error) throw error;
-  return data;
+  const { announcement } = await request(`${API}/${id}`, { method: 'PATCH', body: JSON.stringify({ title, body }) });
+  return fromApi(announcement);
 }
 
-export async function archiveAnnouncement(id, isArchived) {
-  const { data, error } = await supabase
-    .from('announcements')
-    .update({ is_archived: isArchived })
-    .eq('id', id)
-    .select(announcementColumns)
-    .single();
-
-  if (error) throw error;
-  return data;
+export async function deleteAnnouncement(id) {
+  await request(`${API}/${id}`, { method: 'DELETE' });
 }
 
-export function subscribeToAnnouncements(onInsert, onUpdate, onDelete, onError) {
+/**
+ * Live changes from other dashboards. Realtime rows carry no author name, so callers
+ * keep the name they already have for that announcement.
+ */
+export function subscribeToAnnouncements(onUpsert, onDelete, onError) {
   const channel = supabase
     .channel('public-announcements')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, ({ new: announcement }) => { if (announcement.is_published) onInsert({ ...announcement, author: 'Barangay', is_archived: false }); })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'announcements' }, ({ new: announcement }) => { if (announcement.is_published) onUpdate({ ...announcement, author: 'Barangay', is_archived: false }); })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, ({ new: announcement }) => { if (announcement.is_published) onUpsert(announcement); })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'announcements' }, ({ new: announcement }) => {
+      // An admin unpublishing a post removes it from the community feed.
+      if (announcement.is_published) onUpsert(announcement);
+      else onDelete(announcement.id);
+    })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'announcements' }, ({ old: announcement }) => onDelete(announcement.id))
     .subscribe((status) => {
       if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {

@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check, LoaderCircle, LogOut, Moon, Monitor, Pencil, Sun, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { readSavedTheme, resolveTheme, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
+import { usePopoverDismiss } from "@/lib/hooks/use-dismiss";
 
 type Notification = { id: string; event_type: string; message: string; created_at: string; read_at: string | null };
+type Menu = "notifications" | "appearance" | "profile";
+
+/** Where a notification leads: the page that manages what it is about. */
+function notificationHref(item: Notification) {
+  return item.event_type === "account.created" ? "/admin/users" : item.event_type === "announcement.published" ? "/admin/announcements" : null;
+}
 type Feed = { notifications?: Notification[]; unreadCount?: number; hasMore?: boolean };
 
 /** Returns null when offline or on an error, so the last known feed stays visible. */
@@ -22,7 +29,11 @@ async function fetchFeed(offset: number): Promise<Feed | null> {
 
 export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: string; initialName: string; initialAvatarUrl: string }) {
   const router = useRouter();
-  const [menu, setMenu] = useState<"notifications" | "appearance" | "profile" | null>(null);
+  const pathname = usePathname();
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const appearanceRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -30,6 +41,18 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
   const [hasMore, setHasMore] = useState(false);
   const [theme, setTheme] = useState<Theme>(readSavedTheme);
   const avatarUrl = initialAvatarUrl;
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const toggleMenu = (name: Menu) => setMenu((current) => (current === name ? null : name));
+  // Each menu's wrap holds its trigger, so pressing the trigger just toggles (no dismiss-then-reopen).
+  const openMenuRef = menu === "appearance" ? appearanceRef : menu === "notifications" ? notificationsRef : profileRef;
+  usePopoverDismiss(menu !== null, closeMenu, openMenuRef);
+  // Any navigation (a notification link, Edit profile, the sidebar) closes the open menu.
+  // Reset during render when the path changes, rather than in an effect.
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
+    setMenu(null);
+  }
 
   const applyFeed = useCallback((feed: Feed, append: boolean) => {
     const received = feed.notifications ?? [];
@@ -102,8 +125,8 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
 
   return <div className="admin-topbar">
     <div className="topbar-actions">
-      <div className="topbar-popover-wrap theme-wrap">
-        <button type="button" className="theme-control" aria-label="Appearance" aria-expanded={menu === "appearance"} onClick={() => setMenu(menu === "appearance" ? null : "appearance")}>
+      <div className="topbar-popover-wrap theme-wrap" ref={appearanceRef}>
+        <button type="button" className="theme-control" aria-label="Appearance" aria-haspopup="menu" aria-expanded={menu === "appearance"} onClick={() => toggleMenu("appearance")}>
           <Monitor size={15} /><span>Appearance</span>
         </button>
         {menu === "appearance" && <div className="topbar-popover appearance-popover" role="menu" aria-label="Appearance">
@@ -112,19 +135,27 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
           </button>)}
         </div>}
       </div>
-      <div className="topbar-popover-wrap">
+      <div className="topbar-popover-wrap" ref={notificationsRef}>
         <button type="button" className="icon-button" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} aria-expanded={menu === "notifications"} onClick={() => void toggleNotifications()}>
           <Bell size={17} />{unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </button>
-        {menu === "notifications" && <div className="topbar-popover notification-popover">
-          <div className="popover-heading"><div><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</small></div><button className="popover-close" aria-label="Close notifications" onClick={() => setMenu(null)}><X size={16} /></button></div>
-          {loading ? <div className="popover-empty"><LoaderCircle className="spin" size={17} /> Loading…</div> : notifications.length ? <><div className="notification-list">{notifications.map((item) => <div className={`notification-item ${item.read_at ? "read" : "unread"}`} key={item.id}><span className="notification-item-icon">{item.event_type === "account.created" ? "U" : "A"}</span><div><p>{item.message}</p><time>{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></div>{item.read_at && <Check size={14} className="read-check" />}</div>)}</div>{hasMore && <button className="load-older-button" type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Load older notifications"}</button>}</> : <div className="popover-empty">No notifications yet.</div>}
+        {menu === "notifications" && <div className="topbar-popover notification-popover" role="dialog" aria-label="Notifications">
+          <div className="popover-heading"><div><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</small></div><button type="button" className="popover-close" aria-label="Close notifications" onClick={closeMenu}><X size={16} /></button></div>
+          {loading ? <div className="popover-empty"><LoaderCircle className="spin" size={17} /> Loading…</div> : notifications.length ? <><div className="notification-list">{notifications.map((item) => {
+            const href = notificationHref(item);
+            const className = `notification-item ${item.read_at ? "read" : "unread"}`;
+            const content = <><span className="notification-item-icon">{item.event_type === "account.created" ? "U" : "A"}</span><div><p>{item.message}</p><time>{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></div>{item.read_at && <Check size={14} className="read-check" />}</>;
+            // Closing on click (not only on navigation) also covers a link to the page already open.
+            return href
+              ? <Link key={item.id} href={href} className={`${className} notification-link`} onClick={closeMenu}>{content}</Link>
+              : <div key={item.id} className={className}>{content}</div>;
+          })}</div>{hasMore && <button className="load-older-button" type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Load older notifications"}</button>}</> : <div className="popover-empty">No notifications yet.</div>}
         </div>}
       </div>
-      <div className="topbar-popover-wrap">
-        <button type="button" className="mini-avatar avatar-trigger" aria-label="Open profile menu" aria-expanded={menu === "profile"} onClick={() => setMenu(menu === "profile" ? null : "profile")}>{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</button>
+      <div className="topbar-popover-wrap" ref={profileRef}>
+        <button type="button" className="mini-avatar avatar-trigger" aria-label="Open profile menu" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => toggleMenu("profile")}>{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</button>
         {menu === "profile" && <div className="topbar-popover profile-popover">
-          <div className="profile-summary"><span className="profile-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</span><span><strong>{initialName || "Administrator"}</strong><small>{email}</small></span></div><Link href="/admin/profile" className="profile-menu-item" onClick={() => setMenu(null)}><Pencil size={15} />Edit profile</Link><button className="profile-menu-item" onClick={() => void signOut()}><LogOut size={15} />Sign out</button>
+          <div className="profile-summary"><span className="profile-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</span><span><strong>{initialName || "Administrator"}</strong><small>{email}</small></span></div><Link href="/admin/profile" className="profile-menu-item" onClick={closeMenu}><Pencil size={15} />Edit profile</Link><button type="button" className="profile-menu-item" onClick={() => { closeMenu(); void signOut(); }}><LogOut size={15} />Sign out</button>
         </div>}
       </div>
     </div>

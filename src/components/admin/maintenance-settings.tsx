@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage, fetchJson } from "@/lib/fetch-json";
 import { ArrowLeft, CheckCircle2, CircleAlert, Clock3, LoaderCircle, Save, ShieldCheck, Wrench } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
+import { useModalDismiss } from "@/lib/hooks/use-dismiss";
 
 type Settings = { maintenance_mode: boolean; maintenance_message: string; updated_at: string; updated_by: string | null };
 const fetchSettings = () => fetchJson<Settings>("/api/admin/settings/maintenance");
@@ -19,6 +20,8 @@ export function MaintenanceSettings() {
   const [confirmEnable, setConfirmEnable] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const closeConfirm = useCallback(() => setConfirmEnable(false), []);
+  const confirmBackdrop = useModalDismiss(confirmEnable, closeConfirm, { busy: savingMode });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -78,6 +81,6 @@ export function MaintenanceSettings() {
       <div className="maintenance-card-footer"><Clock3 size={14} />{settings?.updated_at ? `Last updated ${new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(settings.updated_at))}` : "Settings are ready"}</div>
     </section>}
     {savingMode && <div className="maintenance-saving-indicator"><LoaderCircle className="spin" size={15} />Updating site availability…</div>}
-    {confirmEnable && <div className="modal-backdrop" role="presentation"><section className="modal maintenance-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="maintenance-confirm-heading"><div className="modal-head"><div><h2 id="maintenance-confirm-heading">Turn on maintenance mode?</h2><p>Residents and officials will see the maintenance page until an admin turns this off.</p></div></div><div className="modal-body"><div className="maintenance-confirm-note"><ShieldCheck size={17} />Admin pages and sign-in will remain available.</div></div><div className="modal-foot"><button type="button" className="button secondary" onClick={() => setConfirmEnable(false)}>Cancel</button><button type="button" className="button primary" onClick={() => void saveMode(true)}>Enable maintenance</button></div></section></div>}
+    {confirmEnable && <div className="modal-backdrop" role="presentation" {...confirmBackdrop}><section className="modal maintenance-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="maintenance-confirm-heading"><div className="modal-head"><div><h2 id="maintenance-confirm-heading">Turn on maintenance mode?</h2><p>Residents and officials will see the maintenance page until an admin turns this off.</p></div></div><div className="modal-body"><div className="maintenance-confirm-note"><ShieldCheck size={17} />Admin pages and sign-in will remain available.</div></div><div className="modal-foot"><button type="button" className="button secondary" onClick={() => setConfirmEnable(false)}>Cancel</button><button type="button" className="button primary" onClick={() => void saveMode(true)}>Enable maintenance</button></div></section></div>}
   </div>;
 }

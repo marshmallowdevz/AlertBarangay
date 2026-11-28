@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import './Official.css';
 import * as supabaseClientModule from './supabaseClient';
 import { configError, isConfigured } from './supabaseClient';
-import { initialResidents } from './dashboardData';
 import OverviewView from './OverviewView';
 import ResidentsView from './ResidentsView';
+import { listResidents, subscribeToResidents } from './residentService';
 import MessagesView from './MessagesView';
 import DispatchView from './DispatchView';
 import AnnouncementsView from './AnnouncementsView';
-import { archiveAnnouncement, createAnnouncement, deleteAnnouncement, listAnnouncements, subscribeToAnnouncements, updateAnnouncement } from './announcementService';
+import { createAnnouncement, deleteAnnouncement, listAnnouncements, subscribeToAnnouncements, updateAnnouncement } from './announcementService';
 import Icon from './Icon';
-import { dispatchReport, listDispatches, listReports, markReportDone } from './reportService';
+import { dispatchReport, listDispatches, listReports, markReportDone, typeNames } from './reportService';
 import {
   getOrInitializeDashboardContacts,
   getOrInitializeDashboardProfile,
@@ -28,6 +28,8 @@ import ReportsView from './ReportsView';
 import MapView from './MapView';
 import AnalyticsView from './AnalyticsView';
 import LoadingIndicator from './LoadingIndicator';
+import { useModalDismiss, usePopoverDismiss } from '@/lib/hooks/use-dismiss';
+import { useDmUnreadCount } from '@/components/messages/messenger/use-dm-unread';
 
 // Works whether or not supabaseClient.js exports a `supabase` object.
 const supabase = supabaseClientModule.supabase;
@@ -94,7 +96,17 @@ function toTelHref(phone) {
 }
 
 function mergeAnnouncements(current, incoming) {
-  const unique = new Map([...current, ...incoming].map((announcement) => [announcement.id, announcement]));
+  const unique = new Map(current.map((announcement) => [announcement.id, announcement]));
+  for (const announcement of incoming) {
+    const existing = unique.get(announcement.id);
+    // Realtime rows have no author name; keep the one already loaded for this post.
+    unique.set(announcement.id, {
+      ...existing,
+      ...announcement,
+      author: announcement.author ?? existing?.author ?? 'Barangay',
+      author_role: announcement.author_role ?? existing?.author_role ?? null,
+    });
+  }
   return [...unique.values()].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
 
@@ -103,7 +115,6 @@ function Official({ user, staffRole = '', onSignOut }) {
   const [dispatchResponseType, setDispatchResponseType] = useState('Fire');
   const [operationalData, setOperationalData] = useState({
     reports: [],
-    residents: initialResidents,
     dispatches: [],
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -112,6 +123,8 @@ function Official({ user, staffRole = '', onSignOut }) {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [themeMode, setThemeMode] = useState(readThemeMode);
   const themeToggleRef = useRef(null);
+  const themeMenuWrapRef = useRef(null);
+  const profileMenuWrapRef = useRef(null);
   const [profile, setProfile] = useState(() => getFallbackProfile(user));
   const [sharedContacts, setSharedContacts] = useState(defaultContacts);
   const [announcements, setAnnouncements] = useState([]);
@@ -135,6 +148,62 @@ function Official({ user, staffRole = '', onSignOut }) {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [contactsModalOpen, setContactsModalOpen] = useState(false);
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  // Direct messages: unread count for the nav badge, deep links from reports, and the
+  // report to open when an incident card in a chat is clicked.
+  const dmUnread = useDmUnreadCount(user?.id);
+  const [dmRequest, setDmRequest] = useState(null);
+  const [focusIncidentId, setFocusIncidentId] = useState(null);
+  // Category picked in Analytics → Reports opens filtered to it (cleared by normal navigation).
+  const [reportTypeFilter, setReportTypeFilter] = useState(null);
+
+  // Live total of incident reports for the sidebar. Counted in the database (the report list
+  // itself stops at the newest 500), refreshed on any incident change, with a 60s fallback.
+  const [reportTotals, setReportTotals] = useState(null);
+  useEffect(() => {
+    if (!isConfigured) return undefined;
+    let active = true;
+    let timer;
+    const count = async () => {
+      const [all, open] = await Promise.all([
+        supabase.from('incidents').select('id', { count: 'exact', head: true }),
+        supabase.from('incidents').select('id', { count: 'exact', head: true }).neq('status', 'resolved'),
+      ]);
+      if (active && !all.error) setReportTotals({ total: all.count ?? 0, open: open.error ? null : open.count ?? 0 });
+    };
+    const recountSoon = () => { clearTimeout(timer); timer = setTimeout(() => { void count(); }, 300); };
+    void count();
+    const channel = supabase.channel('official-incident-totals')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidents' }, recountSoon)
+      .subscribe();
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') void count(); }, 60_000);
+    return () => { active = false; clearTimeout(timer); clearInterval(poll); supabase.removeChannel(channel); };
+  }, []);
+
+  // Registered residents from profiles, kept live (new sign-ups, edits, disabled accounts).
+  const [residents, setResidents] = useState([]);
+  const [residentsLoading, setResidentsLoading] = useState(isConfigured);
+  const [residentsError, setResidentsError] = useState(isConfigured ? '' : configError);
+  const [residentsRetry, setResidentsRetry] = useState(0);
+  useEffect(() => {
+    if (!isConfigured) return undefined;
+    let active = true;
+    let timer;
+    const load = () => listResidents()
+      .then((rows) => { if (active) { setResidents(rows); setResidentsError(''); } })
+      .catch((error) => { if (active) setResidentsError(error.message || 'Registered residents could not be loaded.'); })
+      .finally(() => { if (active) setResidentsLoading(false); });
+    load();
+    // Bursts (e.g. several sign-ups) collapse into one reload.
+    const unsubscribe = subscribeToResidents(() => { clearTimeout(timer); timer = setTimeout(load, 400); });
+    return () => { active = false; clearTimeout(timer); unsubscribe(); };
+  }, [residentsRetry]);
+  // Topbar menus close on an outside press or Escape; each wrap holds its trigger, so the trigger just toggles.
+  usePopoverDismiss(themeMenuOpen, () => setThemeMenuOpen(false), themeMenuWrapRef);
+  usePopoverDismiss(profileOpen, () => setProfileOpen(false), profileMenuWrapRef);
+  // Modals close on Escape or a backdrop press, except while they are saving.
+  const profileBackdrop = useModalDismiss(profileModalOpen, () => setProfileModalOpen(false), { busy: profileSaving });
+  const contactsBackdrop = useModalDismiss(contactsModalOpen, () => setContactsModalOpen(false), { busy: contactsSaving });
+  const announcementBackdrop = useModalDismiss(announcementModalOpen, () => setAnnouncementModalOpen(false), { busy: postingAnnouncement });
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [announcementActionError, setAnnouncementActionError] = useState('');
   const [profileNameDraft, setProfileNameDraft] = useState(() => getFallbackProfile(user).name);
@@ -241,9 +310,19 @@ function Official({ user, staffRole = '', onSignOut }) {
       return () => { active = false; };
     }
 
+    // Realtime rows carry no author name, so show the change at once, then refetch through the
+    // API (which resolves "Posted by <name>") shortly after.
+    let authorRefresh;
+    const refreshAuthors = () => {
+      clearTimeout(authorRefresh);
+      authorRefresh = setTimeout(() => {
+        listAnnouncements()
+          .then((rows) => { if (active) setAnnouncements((current) => mergeAnnouncements(current, rows)); })
+          .catch((error) => console.error('Unable to refresh announcement authors.', error));
+      }, 400);
+    };
     const unsubscribe = subscribeToAnnouncements(
-      (announcement) => { if (active) setAnnouncements((current) => mergeAnnouncements(current, [announcement])); },
-      (announcement) => { if (active) setAnnouncements((current) => mergeAnnouncements(current, [announcement])); },
+      (announcement) => { if (active) { setAnnouncements((current) => mergeAnnouncements(current, [announcement])); refreshAuthors(); } },
       (id) => { if (active) setAnnouncements((current) => current.filter((announcement) => announcement.id !== id)); },
       (error) => { if (active) setAnnouncementError(error.message); },
     );
@@ -258,6 +337,7 @@ function Official({ user, staffRole = '', onSignOut }) {
 
     return () => {
       active = false;
+      clearTimeout(authorRefresh);
       unsubscribe();
     };
   }, [announcementRetry]);
@@ -455,7 +535,7 @@ function Official({ user, staffRole = '', onSignOut }) {
     try {
       const announcement = editingAnnouncement
         ? await updateAnnouncement({ id: editingAnnouncement.id, title, body })
-        : await createAnnouncement({ title, body, author: profile.name });
+        : await createAnnouncement({ title, body });
       setAnnouncements((current) => mergeAnnouncements(current, [announcement]));
       setAnnouncementTitle('');
       setAnnouncementBody('');
@@ -494,21 +574,6 @@ function Official({ user, staffRole = '', onSignOut }) {
     setAnnouncementModalOpen(true);
   };
 
-  const changeAnnouncementArchiveState = async (announcement) => {
-    const isArchived = !announcement.is_archived;
-    setBusyAnnouncementId(announcement.id);
-    setAnnouncementActionError('');
-    try {
-      const updated = await archiveAnnouncement(announcement.id, isArchived);
-      setAnnouncements((current) => mergeAnnouncements(current, [updated]));
-    } catch (error) {
-      console.error('Unable to update announcement archive state.', error);
-      setAnnouncementActionError(`The announcement could not be ${isArchived ? 'archived' : 'restored'}: ${error.message || 'An unexpected error occurred.'}`);
-    } finally {
-      setBusyAnnouncementId('');
-    }
-  };
-
   const openAnnouncementComposer = () => {
     setAnnouncementActionError('');
     setEditingAnnouncement(null);
@@ -518,8 +583,13 @@ function Official({ user, staffRole = '', onSignOut }) {
     setAnnouncementModalOpen(true);
   };
 
-  // Announcements are managed through the administrator routes in the current app.
-  const canManageAnnouncements = false;
+  // Officials can post updates. They may edit or delete only their own posts; admins may manage any.
+  // The server enforces the same rule, so this only decides which buttons to show.
+  const canManageAnnouncements = isConfigured;
+  const announcementsWithAccess = announcements.map((announcement) => ({
+    ...announcement,
+    can_manage: canManageAnnouncements && (staffRole === 'admin' || (Boolean(user?.id) && announcement.created_by === user.id)),
+  }));
 
   const navigateTo = (view, responseType) => {
     if (responseType) setDispatchResponseType(responseType);
@@ -564,20 +634,28 @@ function Official({ user, staffRole = '', onSignOut }) {
         </div>
         <nav>
           {navItems.map(({ id, label, icon }) => {
-            const badgeCount = id === 'dispatch' ? dispatchCount : 0;
+            const badgeCount = id === 'dispatch' ? dispatchCount : id === 'messages' ? dmUnread : 0;
+            // Live total of incident reports, shown in the same gold badge as Dispatch.
+            const total = id === 'reports' ? reportTotals : null;
+            const totalLabel = total ? `${total.total.toLocaleString()} total${total.open != null ? `, ${total.open.toLocaleString()} open` : ''}` : '';
             return (
               <button
                 key={id}
                 type="button"
                 className={`nav-item ${activeNav === id ? 'active' : ''}`}
+                aria-label={id === 'messages' && dmUnread > 0 ? `${label}, ${dmUnread} unread` : total ? `${label}, ${totalLabel}` : undefined}
+                title={total ? `${label}: ${totalLabel}` : undefined}
                 onClick={() => {
                   setActiveNav(id);
+                  setFocusIncidentId(null);
+                  setReportTypeFilter(null);
                   setSidebarOpen(false);
                 }}
               >
                 {renderIcon(icon, 18)}
                 <span>{label}</span>
-                {badgeCount > 0 && <span className="badge">{badgeCount}</span>}
+                {total && <span className="badge badge-total" aria-hidden="true">{total.total > 999 ? `${Math.floor(total.total / 1000)}k+` : total.total}</span>}
+                {badgeCount > 0 && <span className="badge" aria-hidden={id === 'messages' ? true : undefined}>{badgeCount > 99 ? '99+' : badgeCount}</span>}
               </button>
             );
           })}
@@ -616,7 +694,7 @@ function Official({ user, staffRole = '', onSignOut }) {
           </div>
 
           <div className="topbar-right">
-            <div className="dropdown-wrap theme-control">
+            <div className="dropdown-wrap theme-control" ref={themeMenuWrapRef}>
               <button
                 type="button"
                 className="theme-toggle"
@@ -663,11 +741,13 @@ function Official({ user, staffRole = '', onSignOut }) {
                 </div>
               )}
             </div>
-            <div className="dropdown-wrap">
+            <div className="dropdown-wrap" ref={profileMenuWrapRef}>
               <button
                 type="button"
                 className="profile-btn"
                 aria-label="Profile menu"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
                 onClick={() => {
                   setProfileOpen((open) => !open);
                 }}
@@ -718,17 +798,11 @@ function Official({ user, staffRole = '', onSignOut }) {
 
           {activeNav === 'overview' && (
             <OverviewView
-              announcements={announcements.filter((announcement) => !announcement.is_archived)}
+              announcements={announcements}
               announcementLoading={announcementLoading}
               announcementError={announcementError}
               onRetryAnnouncements={isConfigured ? () => { setAnnouncementLoading(true); setAnnouncementError(''); setAnnouncementRetry((value) => value + 1); } : undefined}
               onNavigate={navigateTo}
-              onAnnounce={canManageAnnouncements ? openAnnouncementComposer : undefined}
-              onEditAnnouncement={canManageAnnouncements ? editAnnouncement : undefined}
-              onDeleteAnnouncement={canManageAnnouncements ? removeAnnouncement : undefined}
-              onArchiveAnnouncement={canManageAnnouncements ? changeAnnouncementArchiveState : undefined}
-              busyAnnouncementId={busyAnnouncementId}
-              announcementActionError={announcementActionError}
               contacts={sharedContacts}
               onManageContacts={openContactsEditor}
               reports={operationalData.reports}
@@ -745,19 +819,42 @@ function Official({ user, staffRole = '', onSignOut }) {
               onRetry={() => { setReportsLoading(true); setReportsError(''); setReportsRetry((value) => value + 1); }}
               onMarkDone={markDone}
               userId={user?.id}
+              focusIncidentId={focusIncidentId}
+              initialType={reportTypeFilter}
+              onMessageResident={(report) => {
+                // Opens (or starts) the chat with the reporter, with this report attached.
+                setDmRequest({ peerId: report.reporterId, incidentId: report.incidentId, nonce: Date.now() });
+                setActiveNav('messages');
+              }}
             />
           )}
           {activeNav === 'map' && <MapView reports={operationalData.reports} loading={reportsLoading} error={reportsError} />}
-          {activeNav === 'analytics' && <AnalyticsView />}
+          {activeNav === 'analytics' && (
+            <AnalyticsView onSelectType={(type) => { setReportTypeFilter(typeNames[type] ?? 'Other'); setFocusIncidentId(null); setActiveNav('reports'); }} />
+          )}
           {activeNav === 'dispatch' && (
             <DispatchView reports={operationalData.reports} dispatches={operationalData.dispatches} dispatchesError={dispatchesError} responseType={dispatchResponseType} onResponseTypeChange={setDispatchResponseType} onDispatch={dispatchResponse} />
           )}
-          {activeNav === 'residents' && <ResidentsView residents={operationalData.residents} />}
+          {activeNav === 'residents' && (
+            <ResidentsView
+              residents={residents}
+              reports={operationalData.reports}
+              loading={residentsLoading}
+              error={residentsError}
+              onRetry={isConfigured ? () => { setResidentsLoading(true); setResidentsError(''); setResidentsRetry((value) => value + 1); } : undefined}
+              onMessage={(resident) => { setDmRequest({ peerId: resident.id, nonce: Date.now() }); setActiveNav('messages'); }}
+              onOpenReport={(incidentId) => { setFocusIncidentId(incidentId); setActiveNav('reports'); }}
+            />
+          )}
           {activeNav === 'messages' && (
-            <MessagesView reports={operationalData.reports} userId={user?.id} />
+            <MessagesView
+              userId={user?.id}
+              request={dmRequest}
+              onOpenIncident={(incidentId) => { setFocusIncidentId(incidentId); setActiveNav('reports'); }}
+            />
           )}
           {activeNav === 'announcements' && (
-            <AnnouncementsView announcements={announcements} loading={announcementLoading} error={announcementError} onRetry={isConfigured ? () => { setAnnouncementLoading(true); setAnnouncementError(''); setAnnouncementRetry((value) => value + 1); } : undefined} onAnnounce={canManageAnnouncements ? openAnnouncementComposer : undefined} onEdit={canManageAnnouncements ? editAnnouncement : undefined} onDelete={canManageAnnouncements ? removeAnnouncement : undefined} onArchive={canManageAnnouncements ? changeAnnouncementArchiveState : undefined} busyAnnouncementId={busyAnnouncementId} actionError={announcementActionError} canManage={canManageAnnouncements} />
+            <AnnouncementsView announcements={announcementsWithAccess} loading={announcementLoading} error={announcementError} onRetry={isConfigured ? () => { setAnnouncementLoading(true); setAnnouncementError(''); setAnnouncementRetry((value) => value + 1); } : undefined} onAnnounce={canManageAnnouncements ? openAnnouncementComposer : undefined} onEdit={editAnnouncement} onDelete={removeAnnouncement} busyAnnouncementId={busyAnnouncementId} actionError={announcementActionError} canManage={canManageAnnouncements} />
           )}
           {activeNav === 'notifications' && (
             <NotificationsView notifications={notifications} loading={notificationsLoading} error={notificationsError} onRetry={isConfigured ? () => { setNotificationsLoading(true); setNotificationsError(''); setNotificationsRetry((value) => value + 1); } : undefined} />
@@ -767,9 +864,7 @@ function Official({ user, staffRole = '', onSignOut }) {
       </main>
 
       {profileModalOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setProfileModalOpen(false);
-        }}>
+        <div className="modal-backdrop" role="presentation" {...profileBackdrop}>
           <form className="modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" onSubmit={saveProfile}>
             <h2 id="profile-modal-title">Edit profile</h2>
             <p className="muted">{user ? 'Your profile is saved to your official account. Shared contacts are edited separately.' : 'Profile changes are shared with everyone using this dashboard.'}</p>
@@ -802,9 +897,7 @@ function Official({ user, staffRole = '', onSignOut }) {
       )}
 
       {contactsModalOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setContactsModalOpen(false);
-        }}>
+        <div className="modal-backdrop" role="presentation" {...contactsBackdrop}>
           <form className="modal" role="dialog" aria-modal="true" aria-labelledby="contacts-modal-title" onSubmit={saveContacts}>
             <h2 id="contacts-modal-title">Edit shared contacts</h2>
             <p className="muted">These phone numbers are shared with everyone using this dashboard.</p>
@@ -834,9 +927,7 @@ function Official({ user, staffRole = '', onSignOut }) {
       )}
 
       {announcementModalOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setAnnouncementModalOpen(false);
-        }}>
+        <div className="modal-backdrop" role="presentation" {...announcementBackdrop}>
           <form className="modal" role="dialog" aria-modal="true" aria-labelledby="announcement-modal-title" onSubmit={postAnnouncement}>
             <h2 id="announcement-modal-title">{editingAnnouncement ? 'Edit announcement' : 'Post an announcement'}</h2>
             <p className="muted">Announcements are shared with everyone using this dashboard.</p>

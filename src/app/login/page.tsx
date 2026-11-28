@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { dashboardForUser } from "@/lib/auth/dashboard-for-user";
-import { portalAllowsRole, portalLabels, wrongPortalMessage, type PortalChoice } from "@/lib/auth/roles";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { toast } from "@/lib/ui/toast";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
@@ -14,11 +13,6 @@ import "./login.css";
 
 type Screen = "landing" | "auth";
 type Mode = "sign-in" | "sign-up" | "reset";
-// Two sign-in tabs (labels in portalLabels): the resident portal, labeled
-// "Admin", and Barangay Official (staff). Admin accounts sign in through the
-// Barangay Official tab. The account's real role in public.profiles must
-// match the tab, otherwise sign-in is refused with a message naming the
-// right tab.
 type Message = { kind: "error" | "success"; text: string } | null;
 
 // Requests that hang longer than this show a timeout message instead of spinning forever.
@@ -32,11 +26,6 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
     promise.then((value) => { window.clearTimeout(timer); resolve(value); }, (error) => { window.clearTimeout(timer); reject(error); });
   });
 }
-
-const portalCopy: Record<PortalChoice, { intro: MessageKey }> = {
-  resident: { intro: "login.portal.resident.intro" },
-  official: { intro: "login.portal.official.intro" },
-};
 
 const noticeKeys: Record<string, MessageKey> = {
   role: "login.notice.role",
@@ -89,7 +78,6 @@ export default function LoginPage() {
   // "checking session" placeholder, so this cannot cause a hydration mismatch.
   const [screen, setScreen] = useState<Screen>(() => (initialHash() || initialNotice() ? "auth" : "landing"));
   const [mode, setMode] = useState<Mode>(() => (initialHash() === "#signup" ? "sign-up" : initialHash() === "#reset" ? "reset" : "sign-in"));
-  const [portal, setPortal] = useState<PortalChoice>("resident");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -161,11 +149,6 @@ export default function LoginPage() {
     window.history.replaceState(null, "", window.location.pathname);
   }
 
-  function choosePortal(next: PortalChoice) {
-    setPortal(next);
-    setMessage(null);
-  }
-
   function toggleMode() {
     openAuth(mode === "sign-in" ? "sign-up" : "sign-in");
     setPassword("");
@@ -208,7 +191,7 @@ export default function LoginPage() {
         }
         if (!data.session || !data.user) {
           setMessage({ kind: "success", text: t("login.ok.created") });
-          setMode("sign-in"); setPortal("resident"); setPassword(""); setConfirm("");
+          setMode("sign-in"); setPassword(""); setConfirm("");
           return;
         }
         const result = await withTimeout(dashboardForUser(supabase, data.user.id));
@@ -241,18 +224,6 @@ export default function LoginPage() {
         setMessage({ kind: "error", text: result.message });
         return;
       }
-      // The chosen tab must match the account's real role (from profiles.role).
-      // Wrong portal: sign straight back out and say which tab to use.
-      // On phones and small tablets the tabs are hidden (see login.css), so
-      // there is no tab to match: every account goes to its own dashboard.
-      // Forcing the resident tab there used to lock officials out with a
-      // message pointing at a tab they couldn't see.
-      const tabsHidden = window.matchMedia("(max-width: 900px)").matches;
-      if (!tabsHidden && !portalAllowsRole(portal, result.role)) {
-        await supabase.auth.signOut();
-        setMessage({ kind: "error", text: wrongPortalMessage(portal, result.role) });
-        return;
-      }
       setRedirecting(true);
       router.replace(result.destination);
       router.refresh();
@@ -274,10 +245,9 @@ export default function LoginPage() {
 
   const signingUp = mode === "sign-up";
   const resetting = mode === "reset";
-  const copy = portalCopy[portal];
   const heading = signingUp ? t("login.heading.signUp") : resetting ? t("login.heading.reset") : t("login.heading.signIn");
   const eyebrow = signingUp ? t("login.eyebrow.signUp") : resetting ? t("login.eyebrow.reset") : "";
-  const intro = signingUp ? t("login.intro.signUp") : resetting ? t("login.intro.reset") : t(copy.intro);
+  const intro = signingUp ? t("login.intro.signUp") : resetting ? t("login.intro.reset") : "";
 
   return <main className={`ab-login ${screen === "auth" ? "is-auth" : "is-landing"}`} data-auth-mode={screen === "auth" ? mode : undefined}>
     <LanguageSwitcher className="login-lang" />
@@ -294,9 +264,8 @@ export default function LoginPage() {
           <span className="welcome-mark" aria-hidden="true"><ShieldIcon /></span>
           <p className="welcome-brand">AlertBarangay</p>
           <h2 id="welcome-title">{t("login.welcome.title")}</h2>
-          <p className="welcome-subtitle">{t("login.welcome.subtitle")}</p>
           <div className="welcome-actions">
-            <button className="welcome-button mobile-signup-cta" type="button" onClick={() => { setPortal("resident"); openAuth("sign-up"); }}>{t("login.welcome.signUp")}</button>
+            <button className="welcome-button mobile-signup-cta" type="button" onClick={() => openAuth("sign-up")}>{t("login.welcome.signUp")}</button>
             <button className="welcome-button" type="button" onClick={() => openAuth("sign-in")}>{t("login.welcome.signIn")}</button>
           </div>
           <CardWaves />
@@ -310,17 +279,9 @@ export default function LoginPage() {
         <span className="auth-mark" aria-hidden="true"><ShieldIcon /></span>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1 id="form-title" tabIndex={-1}>{heading}</h1>
-        <p className="intro">{intro}</p>
+        {intro && <p className="intro">{intro}</p>}
 
         <form onSubmit={(event) => void submit(event)} noValidate>
-          {mode === "sign-in" && <fieldset className="roles">
-            <legend>{t("login.signingInAs")}</legend>
-            {(Object.keys(portalLabels) as PortalChoice[]).map((choice) => <label key={choice}>
-              <input type="radio" name="role" value={choice} checked={portal === choice} onChange={() => choosePortal(choice)} disabled={busy || redirecting} />
-              <span className="chip">{portalLabels[choice]}</span>
-            </label>)}
-          </fieldset>}
-
           {signingUp && <div className="field">
             <label htmlFor="full-name">{t("login.fullName")}</label>
             <input id="full-name" type="text" placeholder="Juan Dela Cruz" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
@@ -343,14 +304,10 @@ export default function LoginPage() {
           <p className="form-message" role="status" aria-live="polite" data-kind={message?.kind} data-visible={message ? "true" : undefined}>{message?.text}</p>
         </form>
 
-        {mode === "sign-in" && portal === "official"
-          ? <p className="mode-prompt official-note">
-            <span>{t("login.officialNote")}</span>
-          </p>
-          : <p className="mode-prompt">
-            <span>{mode === "sign-in" ? t("login.prompt.newResident") : resetting ? t("login.prompt.remembered") : t("login.prompt.haveAccount")}</span>
-            <button className="mode-toggle" type="button" onClick={toggleMode} disabled={busy}>{mode === "sign-in" ? t("login.toggle.create") : t("login.toggle.signIn")}</button>
-          </p>}
+        <p className="mode-prompt">
+          <span>{mode === "sign-in" ? t("login.prompt.newResident") : resetting ? t("login.prompt.remembered") : t("login.prompt.haveAccount")}</span>
+          <button className="mode-toggle" type="button" onClick={toggleMode} disabled={busy}>{mode === "sign-in" ? t("login.toggle.create") : t("login.toggle.signIn")}</button>
+        </p>
       </div>
       <CardWaves />
     </section>

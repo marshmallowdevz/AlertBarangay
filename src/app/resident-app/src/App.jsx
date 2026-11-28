@@ -1,14 +1,18 @@
 import { lazy, Suspense, useState, useEffect, useRef, Fragment } from "react";
 import {
-  Home, FileText, Megaphone, Bell, Phone, CircleUserRound, Clapperboard, MessageCircle,
+  Home, FileText, Bell, Phone, CircleUserRound, Clapperboard, MessageCircle,
   Flame, Waves, Car, Zap, Trash2, MapPin, Droplets, HeartPulse, ClipboardList, Clock,
   CheckCircle2, ChevronDown, LogOut, User, Shield, Copy,
   LockKeyhole, Info, Sun, CircleHelp, ImagePlus, Languages,
   Play, Pause, Volume2, VolumeX,
-  ArrowLeft, Eye, EyeOff, Map,
+  // Renamed so the icon doesn't shadow JavaScript's built-in Map (used by `new Map()` below).
+  ArrowLeft, Eye, EyeOff, Map as MapIcon, UserPen,
 } from "lucide-react";
 import { supabase, isConfigured, configError } from "./supabaseClient";
 import "./App.css";
+import { Messenger } from "@/components/messages/messenger/messenger";
+import NotificationsCard from "./NotificationsCard";
+import { useDmUnreadCount } from "@/components/messages/messenger/use-dm-unread";
 import "./landing.css";
 import { ReportMedia } from "./MediaPicker";
 import { getCommunityFileMediaType, getCommunityPostMediaKind, removeCommunityMedia, resolveCommunityPosts, resolveIncidentReports, uploadCommunityMedia } from "./communityMedia";
@@ -35,12 +39,6 @@ const iconFor = (type) => EMERGENCY_TYPES.find((item) =>
 )?.icon || CircleHelp;
 
 const incidentLabel = (type) => EMERGENCY_TYPES.find((item) => item.incidentType === type)?.key || type;
-
-const ANNOUNCEMENTS = [
-  { id: 1, title: "Barangay clean-up drive", body: "Join us this Saturday, 7:00 AM at the barangay hall. Gloves and bags provided.", date: "May 21, 2025" },
-  { id: 2, title: "Water interruption notice", body: "Expect low water pressure in Zones 3 and 4 from 10 PM to 4 AM.", date: "May 19, 2025" },
-  { id: 3, title: "Typhoon preparedness meeting", body: "All zone leaders and volunteers are invited to the covered court on Friday, 3 PM.", date: "May 16, 2025" },
-];
 
 const SAFETY_TIPS = [
   { title: "Fire", tip: "Get out, stay out, and call the hotline. Never use elevators during a fire." },
@@ -97,7 +95,13 @@ const FILIPINO = {
   "No appointments to show.": "Walang mga appointment na ipapakita.",
   "Photo or video": "Larawan o video", "Caption": "Caption", "What's happening in your community?": "Ano ang nangyayari sa inyong komunidad?",
   "Share with residents": "Ibahagi sa mga residente", "Uploading…": "Ina-upload…", "No community posts yet.": "Wala pang mga post sa komunidad.",
-  "Account": "Account", "Manage Profile": "Pamahalaan ang Profile", "Name": "Pangalan", "Choose profile picture": "Pumili ng larawan sa profile",
+  "Account": "Account", "Manage Profile": "Pamahalaan ang Profile", "Edit profile": "I-edit ang profile",
+  "Message an official": "Magmensahe sa opisyal", "Loading…": "Naglo-load…",
+  "Only reports you filed can be opened from your messages.": "Ang mga ulat mo lang ang mabubuksan mula sa iyong mga mensahe.",
+  "View all": "Tingnan lahat", "Announcements": "Mga Anunsyo", "unread": "hindi pa nababasa", "items": "item",
+  "Loading announcements…": "Nilo-load ang mga anunsyo…", "No announcements from the barangay yet.": "Wala pang anunsyo mula sa barangay.",
+  "Announcements couldn't be loaded. Check your connection and try again.": "Hindi ma-load ang mga anunsyo. Suriin ang iyong koneksyon at subukang muli.",
+  "Barangay announcement": "Anunsyo ng barangay", "Name": "Pangalan", "Choose profile picture": "Pumili ng larawan sa profile",
   "Save name": "I-save ang pangalan", "Upload picture": "I-upload ang larawan", "Uploading…": "Ina-upload…", "Password & Security": "Password at Seguridad",
   "New password": "Bagong password", "Confirm new password": "Kumpirmahin ang bagong password", "Update password": "I-update ang password",
   "Language": "Wika", "English": "Ingles", "Filipino": "Filipino", "Choose your language.": "Piliin ang iyong wika.",
@@ -575,15 +579,21 @@ export default function App() {
   const [reelsLoading, setReelsLoading] = useState(false);
   const [reelsFeedError, setReelsFeedError] = useState("");
   const [announcements, setAnnouncements] = useState([]);
-  const [announcementTitle, setAnnouncementTitle] = useState("");
-  const [announcementBody, setAnnouncementBody] = useState("");
+  // null until the first load finishes, so the list can tell "loading" apart from "none posted".
+  const [announcementsStatus, setAnnouncementsStatus] = useState(null);
+  // Home's Notifications & Announcements card: collapsed by default; the bell opens it and
+  // bumps scrollRequest to bring it into view.
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifScrollRequest, setNotifScrollRequest] = useState(0);
   const [postCaption, setPostCaption] = useState("");
   const [postFile, setPostFile] = useState(null);
   const [posting, setPosting] = useState(false);
   const [reelComposerOpen, setReelComposerOpen] = useState(false);
-  const [messageBody, setMessageBody] = useState("");
-  const [sendingMessage, setSendingMessage] = useState(false);
-  const [messages, setMessages] = useState([]);
+  // Direct messages: a request opens a thread / pre-attaches a report; focusReportId opens a
+  // report's details in My Reports when its card is tapped in a chat.
+  const [dmRequest, setDmRequest] = useState(null);
+  const [focusReportId, setFocusReportId] = useState(null);
+  const [profileRequest, setProfileRequest] = useState({ section: "", id: 0 });
 
   const profileRef = useRef(null);
   const reloadReelsRef = useRef(null);
@@ -594,6 +604,8 @@ export default function App() {
 
   // Nothing loads until the account is confirmed to be a resident.
   const userId = verifiedUserId && verifiedUserId === session?.user?.id ? verifiedUserId : undefined;
+  // Unread direct messages for the Message nav badge (live).
+  const dmUnread = useDmUnreadCount(userId);
   const userEmail = session?.user?.email;
 
   useEffect(() => {
@@ -776,8 +788,6 @@ export default function App() {
       .on("postgres_changes", { event: "*", schema: "public", table: "incidents", filter: `reporter_id=eq.${userId}` }, refreshReports)
       .subscribe();
     loadReelItems();
-    supabase.from("community_announcements").select("*").order("created_at", { ascending: false })
-      .then(({ data }) => { if (active) setAnnouncements(data || []); });
     return () => {
       active = false;
       if (reloadReelsRef.current === loadReelItems) reloadReelsRef.current = null;
@@ -816,16 +826,6 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || user.role !== "Admin") return;
-    supabase.from("resident_messages").select("id, sender_name, sender_email, body, created_at")
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (error) setToast("Could not load resident messages. Apply the messaging database migration.");
-        else setMessages(data || []);
-      });
-  }, [userId, user.role]);
-
-  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 3000);
     return () => clearTimeout(t);
@@ -836,8 +836,45 @@ export default function App() {
   const resolved = myReports.filter((r) => r.status === "Resolved").length;
   const unread = notifications.filter((n) => !n.read).length;
 
-  const goTo = (key, { preserveMap = false } = {}) => {
+  // `profileSection` opens Profile with that section expanded (e.g. "manage" from Edit profile).
+  // Every navigation bumps the request, so a plain visit to Profile starts collapsed again.
+  // Published announcements from admins and officials (the `announcements` table; RLS only
+  // returns published rows to residents). Reloaded each time Notifications is opened, and live
+  // when realtime is enabled for the table.
+  // Reload announcements whenever the card is opened on Home (realtime covers the rest).
+  const viewingNotifications = page === "dashboard" && notifOpen;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    const load = () => supabase.from("announcements")
+      .select("id, title, body, published_at, created_at")
+      .eq("is_published", true)
+      .order("published_at", { ascending: false })
+      .limit(50)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Unable to load announcements.", error);
+          setAnnouncementsStatus("error");
+          return;
+        }
+        setAnnouncements(data ?? []);
+        setAnnouncementsStatus("ready");
+      });
+    load();
+    const channel = supabase.channel(`resident-announcements-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, load)
+      .subscribe();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [userId, viewingNotifications]);
+
+  const goTo = (key, { preserveMap = false, profileSection = "", focusReport = null } = {}) => {
     setPage(key);
+    setFocusReportId(focusReport);
+    setProfileRequest((current) => ({ section: profileSection, id: current.id + 1 }));
     if (!preserveMap) setMapOpen(false);
     setProfileOpen(false);
     window.scrollTo(0, 0);
@@ -881,26 +918,6 @@ export default function App() {
       reloadReelsRef.current?.(),
     ]);
     setToast("Emergency report submitted.");
-  };
-
-  const sendMessage = async (event) => {
-    event.preventDefault();
-    const body = messageBody.trim();
-    if (!body || sendingMessage) return;
-    setSendingMessage(true);
-    const { error } = await supabase.from("resident_messages").insert({
-      user_id: userId,
-      sender_name: user.name,
-      sender_email: userEmail || "",
-      body,
-    });
-    setSendingMessage(false);
-    if (error) {
-      setToast("Could not send your message. Please try again.");
-      return;
-    }
-    setMessageBody("");
-    setToast("Your message was sent to the barangay officials.");
   };
 
   const markAllRead = async () => {
@@ -1036,17 +1053,6 @@ export default function App() {
     } finally { setPosting(false); }
   };
 
-  const publishAnnouncement = async (event) => {
-    event.preventDefault();
-    const { data, error } = await supabase.from("community_announcements").insert({
-      title: announcementTitle.trim(), body: announcementBody.trim(), author_id: userId,
-    }).select().single();
-    if (error) { setToast("Could not publish announcement. Admin access may be required."); return; }
-    setAnnouncements((items) => [data, ...items]);
-    setAnnouncementTitle(""); setAnnouncementBody("");
-    setToast("Announcement published for residents.");
-  };
-
   const copyNumber = async (number) => {
     let copied = false;
     try {
@@ -1086,9 +1092,16 @@ export default function App() {
 
           <div className="topbar-right">
             <button
-              className={`bell-btn ${page === "notifications" ? "active" : ""}`}
+              className={`bell-btn ${page === "dashboard" && notifOpen ? "active" : ""}`}
               type="button"
-              onClick={() => goTo("notifications")}
+              aria-controls="resident-notifications"
+              aria-expanded={page === "dashboard" && notifOpen}
+              onClick={() => {
+                // Opens Home's Notifications & Announcements card and scrolls it into view.
+                if (page !== "dashboard") goTo("dashboard");
+                setNotifOpen(true);
+                setNotifScrollRequest((value) => value + 1);
+              }}
               aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
               title="Notifications"
             >
@@ -1097,7 +1110,10 @@ export default function App() {
             </button>
             <div className="dropdown-wrap" ref={profileRef}>
               <button
+                type="button"
                 className="profile-btn"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
                 onClick={() => setProfileOpen((o) => !o)}
               >
                 <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <User size={20} />}</span>
@@ -1108,8 +1124,20 @@ export default function App() {
                 <ChevronDown size={16} />
               </button>
               {profileOpen && (
-                <div className="dropdown profile-dropdown">
+                <div className="dropdown profile-dropdown" role="menu">
+                  {/* Opens Profile with the Manage Profile section expanded (name, picture, account email). */}
                   <button
+                    type="button"
+                    role="menuitem"
+                    className="dropdown-row"
+                    onClick={() => goTo("profile", { profileSection: "manage" })}
+                  >
+                    <UserPen size={16} /> {tr("Edit profile", language)}
+                  </button>
+                  <div className="dropdown-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
                     className="dropdown-row danger"
                     onClick={() => {
                       if (window.confirm("Are you sure you want to log out?")) {
@@ -1128,6 +1156,20 @@ export default function App() {
 
         <main className={`content ${page === "reels" ? "reels-content" : ""}`}>
           {page === "dashboard" && (
+            <>
+            <NotificationsCard
+              open={notifOpen}
+              onToggle={() => setNotifOpen((open) => !open)}
+              scrollRequest={notifScrollRequest}
+              t={(text) => tr(text, language)}
+              fmtDate={fmtDate}
+              announcements={announcements}
+              announcementsStatus={announcementsStatus}
+              notifications={notifications}
+              unread={unread}
+              onMarkRead={markRead}
+              onMarkAllRead={markAllRead}
+            />
             <DashboardPage
               myCount={myReports.length}
               inProgress={inProgress}
@@ -1138,6 +1180,7 @@ export default function App() {
               copyNumber={copyNumber}
               language={language}
             />
+            </>
           )}
 
           {page === "report" && (
@@ -1158,8 +1201,15 @@ export default function App() {
                 <button className="btn btn-maroon new-report-btn" onClick={() => goTo("report")}>{tr("New report", language)}</button>
               </div>
               <ReportTable
+                key={focusReportId ?? "reports"}
                 rows={myReports}
                 language={language}
+                focusId={focusReportId}
+                onMessage={(report) => {
+                  // Residents pick which official to message; the report is pre-attached.
+                  setDmRequest({ pickRecipient: true, incidentId: report.id, nonce: Date.now() });
+                  goTo("messages");
+                }}
                 empty={
                   myReports.length === 0
                     ? "You haven't submitted any reports yet. Use Report Emergency to send one."
@@ -1169,46 +1219,22 @@ export default function App() {
             </section>
           )}
 
-          {page === "notifications" && (
-            <section className="card">
-              <h2>{tr("Notifications & Announcements", language)}</h2>
-              <p className="muted">{tr("Barangay announcements and updates on your reports.", language)}</p>
-              {user.role === "Admin" && <form className="announcement-form" onSubmit={publishAnnouncement}><h3>Post an announcement</h3><input value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} placeholder="Announcement title" maxLength={120} required /><textarea value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} placeholder="Message for residents" rows={3} maxLength={2000} required /><button className="btn btn-maroon">Publish announcement</button></form>}
-              <div className="stack announcement-stack">
-                {[...announcements, ...ANNOUNCEMENTS].map((a) => <article key={a.id} className="list-item"><strong><Megaphone size={16} /> {a.title}</strong><p>{a.body}</p><small>{a.date || fmtDate(a.created_at)} · Barangay announcement</small></article>)}
-              </div>
-              <div className="card-head notification-title"><h2>{tr("Report updates", language)}</h2><button className="btn btn-outline" onClick={markAllRead} disabled={unread === 0}>{tr("Mark all as read", language)}</button></div>
-              {notifications.length === 0 && <p className="empty">{tr("You're all caught up.", language)}</p>}
-              <div className="stack">
-                {notifications.map((n) => (
-                  <article key={n.id} className={`list-item row ${n.read ? "" : "unread"}`}>
-                    <div>
-                      <strong>{n.title}</strong>
-                      <p>{n.body}</p>
-                      <small>{n.time}</small>
-                    </div>
-                    <div className="row-actions">
-                      {!n.read && (
-                        <button className="link-btn" onClick={() => markRead(n.id)}>{tr("Mark as read", language)}</button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
 
           {page === "messages" && (
-            <section className="card message-page">
-              <button className="btn btn-outline message-back-btn" onClick={() => goTo("appointments")}>{language === "fil" ? "Bumalik sa mga appointment" : "Back to appointments"}</button>
-              <h2>{tr("Message Barangay Officials", language)}</h2>
-              <p className="muted">{tr("Send a private message to your barangay officials.", language)}</p>
-              <form className="message-form" onSubmit={sendMessage}>
-                <label htmlFor="official-message">{tr("Your message", language)}</label>
-                <textarea id="official-message" value={messageBody} onChange={(e) => setMessageBody(e.target.value)} rows={6} maxLength={3000} placeholder={tr("Write your message here...", language)} required />
-                <div className="message-form-footer"><small>{messageBody.length}/3000</small><button className="btn btn-maroon" disabled={sendingMessage || !messageBody.trim()}>{sendingMessage ? (language === "fil" ? "Ipinapadala…" : "Sending…") : tr("Send message", language)}</button></div>
-              </form>
-              {user.role === "Admin" && <div className="message-inbox"><h3>{tr("Resident messages", language)}</h3>{messages.length === 0 ? <p className="empty">{tr("No messages yet.", language)}</p> : <div className="stack">{messages.map((message) => <article className="list-item" key={message.id}><strong>{message.sender_name} <span className="muted">({message.sender_email || tr("No email provided", language)})</span></strong><p>{message.body}</p><small>{fmtDate(message.created_at)}</small></article>)}</div>}</div>}
+            // Messenger-style direct messages with barangay officials (see components/messages/messenger).
+            <section className="message-page dm-page" aria-label={tr("Message", language)}>
+              {userId ? (
+                <Messenger
+                  viewerId={userId}
+                  viewerRole="resident"
+                  request={dmRequest}
+                  onOpenIncident={(incidentId) => {
+                    // Residents can open details only for reports they filed.
+                    if (myReports.some((report) => report.id === incidentId)) goTo("reports", { focusReport: incidentId });
+                    else setToast(tr("Only reports you filed can be opened from your messages.", language));
+                  }}
+                />
+              ) : <p className="empty">{tr("Loading…", language)}</p>}
             </section>
           )}
 
@@ -1328,7 +1354,7 @@ export default function App() {
           )}
 
           {page === "profile" && (
-            <SettingsPage user={user} email={userEmail} language={language} onLanguageChange={setLanguage} onSave={(name) => saveSettings(name)} onAvatarUpload={saveAvatar} onPasswordChange={changePassword} themePreference={themePreference} onThemeChange={setThemePreference} />
+            <SettingsPage key={profileRequest.id} initialSection={profileRequest.section} user={user} email={userEmail} language={language} onLanguageChange={setLanguage} onSave={(name) => saveSettings(name)} onAvatarUpload={saveAvatar} onPasswordChange={changePassword} themePreference={themePreference} onThemeChange={setThemePreference} />
           )}
 
           <footer className="footer">© 2026 AlertBarangay. All rights reserved.</footer>
@@ -1349,7 +1375,10 @@ export default function App() {
         </Suspense>
       )}
       <nav className="bottom-nav" aria-label="Main navigation">
-        {PAGES.map(({ key, label, icon: Icon }) => <button key={key} className={`bottom-nav-item ${page === key ? "active" : ""}`} onClick={() => handleNavClick(key)} aria-label={key === "reels" ? "Reels; double-tap to toggle incident map" : label} title={key === "reels" ? "Double-tap to toggle the live incident map" : undefined} aria-current={page === key ? "page" : undefined}><span className="bottom-nav-icon"><Icon size={22} /></span><span>{tr(label, language)}</span></button>)}
+        {PAGES.map(({ key, label, icon: Icon }) => {
+          const badge = key === "messages" && dmUnread > 0 ? dmUnread : 0;
+          return <button key={key} className={`bottom-nav-item ${page === key ? "active" : ""}`} onClick={() => handleNavClick(key)} aria-label={key === "reels" ? "Reels; double-tap to toggle incident map" : badge ? `${label}, ${badge} unread` : label} title={key === "reels" ? "Double-tap to toggle the live incident map" : undefined} aria-current={page === key ? "page" : undefined}><span className="bottom-nav-icon"><Icon size={22} /></span>{badge > 0 && <i className="bottom-nav-badge" aria-hidden="true">{badge > 99 ? "99+" : badge}</i>}<span>{tr(label, language)}</span></button>;
+        })}
       </nav>
     </div>
   );
@@ -1400,7 +1429,7 @@ function DashboardPage({ myCount, inProgress, resolved, goTo, openReport, openMa
           aria-hidden="true"
         />
         <div className="live-map-preview-content">
-          <span className="live-map-preview-icon"><Map size={22} /></span>
+          <span className="live-map-preview-icon"><MapIcon size={22} /></span>
           <strong>{tr("Live Incident Map", language)}</strong>
           <span>{tr("Tap to view active incidents on the map.", language)}</span>
           <b>{tr("Open live map", language)} <MapPin size={15} /></b>
@@ -1462,8 +1491,13 @@ function TypeGrid({ onPick, language = "en" }) {
   );
 }
 
-function ReportTable({ rows, onCancel, empty, language = "en" }) {
-  const [openId, setOpenId] = useState(null);
+function ReportTable({ rows, onCancel, onMessage, focusId = null, empty, language = "en" }) {
+  // focusId (from a report card in Messages) opens that report's details on arrival.
+  const [openId, setOpenId] = useState(focusId);
+  const focusRowRef = useRef(null);
+  useEffect(() => {
+    if (focusId) focusRowRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusId]);
   const detailed = true;
   if (rows.length === 0) return <p className="empty">{tr(empty, language)}</p>;
   return (
@@ -1481,7 +1515,7 @@ function ReportTable({ rows, onCancel, empty, language = "en" }) {
             const open = openId === r.id;
             return (
               <Fragment key={r.id}>
-                <tr>
+                <tr ref={r.id === focusId ? focusRowRef : undefined}>
                   <td><span className="type-cell"><span className="report-type-icon"><Icon size={15} /></span><strong>{tr(r.type, language)}</strong></span></td>
                   <td>{r.location}</td>
                   <td>{r.severity ? <span className={`pill sev-${r.severity.toLowerCase()}`}>{tr(r.severity, language)}</span> : "—"}</td>
@@ -1503,6 +1537,11 @@ function ReportTable({ rows, onCancel, empty, language = "en" }) {
                     <td colSpan={6}>
                       <p><strong>{tr("What happened:", language)}</strong> {r.description || tr("No description provided.", language)}</p>
                       <ReportMedia urls={r.media} />
+                      {onMessage && r.source === "incident" && (
+                        <button type="button" className="btn btn-outline report-message-btn" onClick={() => onMessage(r)}>
+                          <MessageCircle size={15} /> {tr("Message an official", language)}
+                        </button>
+                      )}
                       <p className="history-title"><strong>Status history</strong></p>
                       <ul className="history-list">
                         {r.history.map((h, i) => (
@@ -1525,9 +1564,18 @@ function ReportTable({ rows, onCancel, empty, language = "en" }) {
 
 /* ---------- Settings ---------- */
 
-function SettingsPage({ user, email, language, onLanguageChange, onSave, onAvatarUpload, onPasswordChange, themePreference, onThemeChange }) {
+function SettingsPage({ initialSection = "", user, email, language, onLanguageChange, onSave, onAvatarUpload, onPasswordChange, themePreference, onThemeChange }) {
   const [name, setName] = useState(user.name);
-  const [section, setSection] = useState("");
+  const [section, setSection] = useState(initialSection);
+  const manageFormRef = useRef(null);
+
+  // Opened via Edit profile: bring the Manage Profile form into view and focus the name field.
+  useEffect(() => {
+    if (initialSection !== "manage") return;
+    const form = manageFormRef.current;
+    form?.scrollIntoView({ block: "start", behavior: "smooth" });
+    form?.querySelector("input")?.focus({ preventScroll: true });
+  }, [initialSection]);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [password, setPassword] = useState("");
@@ -1545,7 +1593,7 @@ function SettingsPage({ user, email, language, onLanguageChange, onSave, onAvata
       </div>
       <ProfileGroup title={tr("Account", language)}>
         <ProfileRow icon={User} label={tr("Manage Profile", language)} active={section === "manage"} onClick={() => setSection(section === "manage" ? "" : "manage")} />
-        {section === "manage" && <form className="profile-detail manage-profile-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()); }}>
+        {section === "manage" && <form ref={manageFormRef} className="profile-detail manage-profile-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()); }}>
           <label>{tr("Name", language)}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
           <div className="photo-upload"><ImagePlus size={18} /> <span>{tr("Choose profile picture", language)}</span>
             <MediaSourceChooser buttonLabel={avatarFile ? "Choose another picture" : "Choose gallery or camera"} galleryAccept="image/*" allowVideos={false} onFiles={(files) => setAvatarFile(files[0] || null)} />

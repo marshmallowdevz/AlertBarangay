@@ -8,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { toast } from "@/lib/ui/toast";
 import { formatDate } from "@/lib/incidents";
 import { showDeviceNotification } from "@/components/ui/service-worker";
+import { usePopoverDismiss } from "@/lib/hooks/use-dismiss";
 
 type NotificationRow = {
   id: number;
@@ -94,15 +95,8 @@ export function NotificationBell({ userId }: { userId: string }) {
     return () => { active = false; void supabase.removeChannel(channel); };
   }, [supabase, userId]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panelRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
-  }, [open]);
+  // The wrapper holds the bell button, so pressing the bell toggles instead of dismiss-then-reopen.
+  usePopoverDismiss(open, () => setOpen(false), panelRef);
 
   const unread = items.filter((item) => !readIds.has(item.id));
 

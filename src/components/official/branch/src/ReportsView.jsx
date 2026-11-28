@@ -16,9 +16,10 @@ function formatDate(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-export default function ReportsView({ reports, loading, error, onRetry, onMarkDone, userId }) {
+export default function ReportsView({ reports, loading, error, onRetry, onMarkDone, userId, focusIncidentId = null, initialType = null, onMessageResident }) {
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('All categories');
+  // Starts filtered when opened from a category in Analytics.
+  const [type, setType] = useState(initialType && reportTypes.includes(initialType) ? initialType : 'All categories');
   const [status, setStatus] = useState('All statuses');
   const [severity, setSeverity] = useState('All severities');
   const [busyReportId, setBusyReportId] = useState('');
@@ -41,6 +42,15 @@ export default function ReportsView({ reports, loading, error, onRetry, onMarkDo
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // Arriving from an incident card in Messages: open that report and scroll to it.
+  const focusRef = useRef(null);
+  const focusReady = Boolean(focusIncidentId) && reports.some((report) => report.incidentId === focusIncidentId);
+  useEffect(() => {
+    if (!focusReady || !focusRef.current) return;
+    focusRef.current.open = true;
+    focusRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [focusReady]);
 
   const markDone = async (report) => {
     if (!onMarkDone) return;
@@ -89,7 +99,7 @@ export default function ReportsView({ reports, loading, error, onRetry, onMarkDo
       {!loading && !error && filteredReports.length === 0 && <p className="empty">{reports.length ? 'No reports match these filters.' : 'No incident reports have been submitted yet.'}</p>}
       <div className="stack">
         {!error && filteredReports.map((report) => (
-          <details key={report.databaseId ?? report.id} className="list-item report-record">
+          <details key={report.databaseId ?? report.id} ref={report.incidentId === focusIncidentId ? focusRef : undefined} className="list-item report-record">
             <summary>
               <span><strong>{report.description || report.type}</strong><small>{report.type} · {report.location}</small></span>
               <span className={`status-pill status-${report.status.toLowerCase().replaceAll(' ', '-')}`}>{report.status}</span>
@@ -109,6 +119,19 @@ export default function ReportsView({ reports, loading, error, onRetry, onMarkDo
                   onClick={() => markDone(report)}
                 >
                   {busyReportId === report.id ? <LoadingIndicator message="Saving…" compact /> : 'Mark as done'}
+                </button>
+              </div>
+            )}
+            {onMessageResident && report.incidentId && (
+              <div className="modal-actions report-dm-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={!report.reporterId}
+                  title={report.reporterId ? undefined : 'This report has no resident account attached.'}
+                  onClick={() => onMessageResident(report)}
+                >
+                  Message resident
                 </button>
               </div>
             )}

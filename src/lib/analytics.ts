@@ -26,11 +26,23 @@ export type ReportAnalytics = {
     medianResolveMinutes: number | null;
     respondedCount: number;
     resolvedCount: number;
-    byType: { type: string; medianFirstResponseMinutes: number | null; count: number }[];
+    byType: {
+      type: string;
+      medianFirstResponseMinutes: number | null;
+      averageFirstResponseMinutes: number | null;
+      medianResolveMinutes: number | null;
+      /** Reports of this type that have been responded to. */
+      count: number;
+    }[];
   };
   hotspots: { lat: number; lng: number; count: number; label: string; types: string[] }[];
   withoutGps: number;
 };
+
+export function average(values: number[]) {
+  if (!values.length) return null;
+  return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
 
 export function median(values: number[]) {
   if (!values.length) return null;
@@ -80,6 +92,7 @@ export function computeAnalytics(incidents: AnalyticsIncident[], history: Status
   const firstResponse: number[] = [];
   const resolve: number[] = [];
   const responseByType = new Map<string, number[]>();
+  const resolveByType = new Map<string, number[]>();
   incidents.forEach((incident) => {
     const changes = (historyByIncident.get(incident.id) ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
     const first = changes.find((change) => change.new_status === "responding" || change.new_status === "resolved");
@@ -91,7 +104,11 @@ export function computeAnalytics(incidents: AnalyticsIncident[], history: Status
       list.push(minutes);
       responseByType.set(incident.type, list);
     }
-    if (done) resolve.push(minutesBetween(incident.created_at, done.created_at));
+    if (done) {
+      const minutes = minutesBetween(incident.created_at, done.created_at);
+      resolve.push(minutes);
+      resolveByType.set(incident.type, [...(resolveByType.get(incident.type) ?? []), minutes]);
+    }
   });
 
   const cells = new Map<string, { lat: number; lng: number; count: number; label: string; types: Set<string> }>();
@@ -121,7 +138,13 @@ export function computeAnalytics(incidents: AnalyticsIncident[], history: Status
       medianResolveMinutes: median(resolve),
       respondedCount: firstResponse.length,
       resolvedCount: resolve.length,
-      byType: [...responseByType].map(([type, values]) => ({ type, medianFirstResponseMinutes: median(values), count: values.length }))
+      byType: [...responseByType].map(([type, values]) => ({
+        type,
+        medianFirstResponseMinutes: median(values),
+        averageFirstResponseMinutes: average(values),
+        medianResolveMinutes: median(resolveByType.get(type) ?? []),
+        count: values.length,
+      }))
         .sort((a, b) => (b.count - a.count)),
     },
     hotspots: [...cells.values()]

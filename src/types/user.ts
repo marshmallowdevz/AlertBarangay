@@ -9,6 +9,16 @@ export type AccountMetrics = {
   disabled: number;
 };
 
+/** New accounts per role on one calendar day (Asia/Manila), keyed YYYY-MM-DD. */
+export type DailySignups = { date: string; admin: number; official: number; resident: number };
+
+export type AccountGrowth = {
+  /** Today's date key (Asia/Manila), so the chart window ends on the same day on server and client. */
+  today: string;
+  /** Only days with at least one signup, oldest first. */
+  days: DailySignups[];
+};
+
 export type ManagedUser = {
   id: string;
   email: string;

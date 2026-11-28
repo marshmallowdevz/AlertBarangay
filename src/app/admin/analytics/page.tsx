@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { ReportAnalyticsPanel } from "@/components/analytics/report-analytics";
+import { SystemAnalyticsPanel } from "@/components/admin/system-analytics";
 
-export const metadata: Metadata = { title: "Report analytics" };
+export const metadata: Metadata = { title: "System analytics" };
 
+// Incident report analytics live on the official dashboard; this page covers
+// accounts, adoption and platform health only.
 export default function AdminAnalyticsPage() {
   return <>
     <div className="topline"><div className="breadcrumb"><strong>Analytics</strong></div></div>
-    <div className="page-heading"><div><div className="eyebrow">INCIDENT REPORTS</div><h1>Report analytics</h1><p className="subtitle">Incident types, response times and hotspots across the barangay.</p></div></div>
-    <ReportAnalyticsPanel />
+    <div className="page-heading"><div><div className="eyebrow">SYSTEM ADMINISTRATION</div><h1>System analytics</h1><p className="subtitle">User adoption, account activity and platform health.</p></div></div>
+    <SystemAnalyticsPanel />
   </>;
 }

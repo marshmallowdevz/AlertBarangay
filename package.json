@@ -19,7 +19,8 @@
     "next": "^16.0.0",
     "nextjs-toploader": "^3.9.17",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "recharts": "^3.11.2"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",

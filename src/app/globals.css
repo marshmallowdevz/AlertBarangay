@@ -31,8 +31,9 @@
 .admin-shell.sidebar-collapsed .sidebar-spacer{min-height:18px}
 .admin-shell.sidebar-collapsed .account-chip{justify-content:center;padding:4px 0}
 .admin-shell.sidebar-collapsed .signout-link{justify-content:center;padding:0}
-.metric-link{display:block;color:inherit;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
-.metric-link:hover{transform:translateY(-2px);box-shadow:0 5px 14px #38231610;border-color:#d9c9b8}
+.metric-link{display:block;color:inherit;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.metric-link:hover{transform:translateY(-2px);box-shadow:0 5px 14px #38231610;border-color:#c9ad98}
+html[data-theme="dark"] .metric-link:hover{border-color:#6a5560;background:#2f2b2f;box-shadow:0 5px 14px rgba(0,0,0,.28)}
 .metric-link:focus-visible,.overview-all-link:focus-visible{outline:3px solid #a87981;outline-offset:2px}
 .overview-all-link{color:#725244;transition:color .16s}
 .overview-all-link:hover{color:var(--maroon)}
@@ -144,7 +145,7 @@
 .maintenance-confirm-modal{width:min(460px,100%)}.maintenance-confirm-note{display:flex;align-items:center;gap:9px;padding:11px;border-radius:8px;background:var(--ivory);color:var(--muted);font-size:10px}.maintenance-confirm-note svg{flex:none;color:#62866d}
 .announcement-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .announcement-card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:17px 18px}
-.announcement-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.announcement-card-top time{font-size:9px;color:var(--muted)}
+.announcement-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.announcement-card-top time{font-size:9px;color:var(--muted)}.announcement-author{margin:-7px 0 12px;font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .announcement-status{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 8px;font-size:9px;font-weight:700}.announcement-status>span{width:5px;height:5px;border-radius:50%;background:currentColor}
 .announcement-status.published{background:#e8f2eb;color:#3f7352}.announcement-status.draft{background:#f3eee4;color:#796344}
 .announcement-card h2{font:700 15px Manrope,sans-serif;margin:0;color:var(--ink);letter-spacing:-.3px}.announcement-body{white-space:pre-wrap;font-size:11px;line-height:1.65;color:var(--muted);margin:8px 0 17px;max-height:140px;overflow:auto}
@@ -341,7 +342,7 @@ html[data-theme="dark"] .location-chip,html[data-theme="dark"] .success-note{bac
 .skeleton-card{height:96px;border-radius:12px}
 .skeleton-panel{height:280px;border-radius:14px}
 html[data-theme="dark"] .skeleton{background:linear-gradient(90deg,#2c292d,#363237,#2c292d);background-size:200% 100%}
-@media (prefers-reduced-motion:reduce){.skeleton,.spin,.app-toast{animation:none}}
+@media (prefers-reduced-motion:reduce){.skeleton,.spin,.app-toast,.language-menu,.language-chevron,.language-trigger{animation:none;transition:none}}
 
 /* ---------------------------------------------------------------------------
    Resident AI assistant (floating chat widget)
@@ -387,10 +388,21 @@ html[data-theme="dark"] .assistant-bubble.user{background:#6a2a3d}
 /* ---------------------------------------------------------------------------
    Language switcher, notification bell, offline banner and queue
    --------------------------------------------------------------------------- */
-.language-switcher{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 4px 0 10px;border:1px solid #ffffff2e;border-radius:9px;color:#f7edef;font-size:12px;font-weight:600}
-.language-switcher select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:0 8px 0 0;min-height:36px;cursor:pointer;outline:none}
-.language-switcher select option{color:#231815}
-.language-switcher:focus-within{outline:3px solid var(--cream);outline-offset:2px}
+.language-switcher{position:relative;display:inline-flex;align-items:center}
+.language-trigger{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid #ffffff2e;border-radius:999px;background:rgba(255,255,255,.07);color:#f7edef;font-size:12.5px;font-weight:600;letter-spacing:.01em;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
+.language-trigger:hover{background:rgba(255,255,255,.14);border-color:#ffffff4d}
+.language-trigger:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(245,238,219,.45)}
+.language-chevron{opacity:.78;transition:transform .18s ease}
+.language-switcher.is-open .language-chevron{transform:rotate(180deg)}
+.language-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:40;min-width:154px;margin:0;padding:5px;list-style:none;border:1px solid var(--border);border-radius:14px;background:var(--card);box-shadow:0 16px 40px #1e0b122e;display:grid;gap:3px;animation:lang-menu-in .14s ease-out}
+.language-option{width:100%;min-height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:12.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;transition:background .14s ease,color .14s ease}
+.language-option:hover{background:var(--ivory)}
+.language-option:focus-visible{outline:2px solid var(--maroon);outline-offset:-2px}
+.language-option.selected{background:color-mix(in srgb, var(--maroon) 11%, transparent);color:var(--maroon);font-weight:700}
+html[data-theme="dark"] .language-menu{background:#282428;border-color:#423b42;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+html[data-theme="dark"] .language-option:hover{background:#342e34}
+html[data-theme="dark"] .language-option.selected{background:#522839;color:#f4d8e1}
+@keyframes lang-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 .notif{position:relative}
 .role-nav .notif-button{position:relative;padding:0 11px}
 .notif-count{position:absolute;top:3px;right:3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--gold);color:#3b1219;font-size:10px;font-weight:800;line-height:17px;text-align:center}
@@ -497,7 +509,8 @@ html[data-theme="dark"] .analytics-bar-track{background:#2a2427}
   .role-nav{gap:4px}
   .role-nav a span,.role-nav>.loading-button span:not(.sr-only){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .role-nav a,.role-nav>button,.role-nav>.notif>.notif-button{min-height:42px}
-  .language-switcher{flex:1.4;justify-content:center;min-height:42px}
+  .language-switcher{flex:1.4;justify-content:center}
+  .language-switcher .language-trigger{width:100%;justify-content:center;min-height:42px}
   .role-nav .notif{flex:1;display:flex}
   .role-nav .notif>.notif-button{flex:1;justify-content:center}
   .notif-panel{position:fixed;left:12px;right:12px;top:118px;width:auto}
@@ -514,3 +527,120 @@ html[data-theme="dark"] .analytics-bar-track{background:#2a2427}
   .role-header .brand-lockup>span:last-child{font-size:inherit}
   .role-header .brand-lockup strong,.role-header .brand-lockup small{display:block}
 }
+
+/* Account growth chart (admin overview). Series slots are CVD-validated against each card surface. */
+.growth-chart{--series-resident:#257de0;--series-official:#f47230;--series-admin:#00b894;--growth-grid:rgba(35,24,21,.07);--growth-tick:#8a8079;--growth-tip-bg:#231815;--growth-tip-ink:#f8f3ee;--growth-tip-muted:#c9beb5;margin:18px 0 0;padding-top:16px;border-top:1px solid var(--border-soft)}
+html[data-theme="dark"] .growth-chart{--series-resident:#338ced;--series-official:#e76624;--series-admin:#00a888;--growth-grid:rgba(255,255,255,.05);--growth-tick:#8f8890;--growth-tip-bg:#161416;--growth-tip-ink:#f4f1f3;--growth-tip-muted:#a59ea6}
+.growth-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.growth-legend{display:flex;flex-wrap:wrap;gap:6px}
+.growth-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border:1px solid var(--border-soft);border-radius:999px;background:transparent;color:var(--ink);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:opacity .16s,border-color .16s,background-color .16s}
+.growth-pill:hover{border-color:var(--border);background:var(--ivory)}
+.growth-pill[aria-pressed="false"]{opacity:.45}
+.growth-pill[aria-pressed="false"] .growth-swatch{background:transparent;box-shadow:inset 0 0 0 1.5px var(--growth-tick)}
+.growth-pill-count{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.growth-swatch{width:8px;height:8px;border-radius:50%;flex:none}
+.growth-swatch-resident{background:var(--series-resident)}.growth-swatch-official{background:var(--series-official)}.growth-swatch-admin{background:var(--series-admin)}
+.growth-range{display:inline-flex;gap:2px;margin-left:auto;padding:2px;border-radius:8px;background:var(--ivory)}
+.growth-range button{padding:3px 9px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer}
+.growth-range button:hover{color:var(--ink)}
+.growth-range button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+html[data-theme="dark"] .growth-range{background:#2b282b}
+html[data-theme="dark"] .growth-range button[aria-pressed="true"]{background:#3b373b;box-shadow:none}
+.growth-pill:focus-visible,.growth-range button:focus-visible{outline:3px solid #a87981;outline-offset:2px}
+.growth-plot{height:220px;min-width:0}
+.growth-grid line{stroke:var(--growth-grid)}
+.growth-axis text{fill:var(--growth-tick);font-size:10px;font-variant-numeric:tabular-nums}
+.growth-cursor{stroke:var(--growth-tick);stroke-opacity:.5;stroke-dasharray:3 3}
+.growth-area-resident .recharts-area-curve{stroke:var(--series-resident)}.growth-area-official .recharts-area-curve{stroke:var(--series-official)}.growth-area-admin .recharts-area-curve{stroke:var(--series-admin)}
+.growth-stop-resident{stop-color:var(--series-resident)}.growth-stop-official{stop-color:var(--series-official)}.growth-stop-admin{stop-color:var(--series-admin)}
+.growth-dot{stroke:var(--card)}
+.growth-dot-resident{fill:var(--series-resident)}.growth-dot-official{fill:var(--series-official)}.growth-dot-admin{fill:var(--series-admin)}
+.growth-tooltip{min-width:150px;padding:9px 11px;border-radius:9px;background:var(--growth-tip-bg);color:var(--growth-tip-ink);font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.growth-tooltip-date{margin-bottom:6px;color:var(--growth-tip-muted);font-size:10px}
+.growth-tooltip-row{display:flex;align-items:center;gap:7px;line-height:1.7}
+.growth-tooltip-row strong{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums}
+.growth-chart .recharts-surface:focus,.growth-chart .recharts-wrapper:focus{outline:none}
+@media(max-width:720px){.growth-plot{height:190px}.growth-range{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.growth-pill{transition:none}}
+
+/* Admin system analytics. Series colors are categorical slots 1-2, validated per surface; the tooltip reuses .growth-tooltip. */
+.system-analytics{--series-signups:#257de0;--series-active:#f47230;--growth-grid:rgba(35,24,21,.07);--growth-tick:#8a8079;--growth-tip-bg:#231815;--growth-tip-ink:#f8f3ee;--growth-tip-muted:#c9beb5;--health-ok:#39745a;--health-warn:#b91c1c}
+html[data-theme="dark"] .system-analytics{--series-signups:#338ced;--series-active:#e76624;--growth-grid:rgba(255,255,255,.05);--growth-tick:#8f8890;--growth-tip-bg:#161416;--growth-tip-ink:#f4f1f3;--growth-tip-muted:#a59ea6;--health-ok:#53c556;--health-warn:#eb6263}
+.sys-legend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:11px;color:var(--ink)}
+.sys-legend>span{display:inline-flex;align-items:center;gap:6px}
+.sys-legend .sys-legend-note{margin-left:auto;color:var(--muted);font-size:10px}
+.sys-swatch-signups{background:var(--series-signups);border-radius:2px}.sys-swatch-active{background:var(--series-active)}
+.sys-plot{height:230px;min-width:0}
+.sys-bar-signups .recharts-rectangle{fill:var(--series-signups)}
+.sys-line-active .recharts-line-curve{stroke:var(--series-active)}
+.sys-dot-active{fill:var(--series-active);stroke:var(--card)}
+.sys-cursor{fill:var(--growth-grid)}
+.system-analytics .sys-bars li{grid-template-columns:minmax(90px,150px) 1fr 74px}
+.system-analytics .analytics-bar-value{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.system-analytics .analytics-bar-value small{min-width:30px;color:var(--muted);font-size:10px;font-weight:500;text-align:right}
+.sys-divider{height:1px;margin:4px 0;background:var(--border-soft)}
+.sys-stat-row{display:flex;justify-content:space-between;align-items:baseline;font-size:12px}
+.sys-stat-row strong{font-variant-numeric:tabular-nums}
+.sys-health-summary{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600}
+.sys-health-summary.ok,.sys-health-state.ok{color:var(--health-ok)}
+.sys-health-summary.warn,.sys-health-state.warn{color:var(--health-warn)}
+.sys-health{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.sys-health li{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border-soft);font-size:12px}
+.sys-health-state{display:inline-flex}
+.sys-health-label{display:grid;gap:1px}
+.sys-health-label small{font-size:10px;color:var(--muted)}
+.sys-health strong{font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+html[data-theme="dark"] .sys-divider,html[data-theme="dark"] .sys-health li{border-color:#353135}
+@media(max-width:900px){.sys-health{grid-template-columns:1fr}.sys-plot{height:200px}.system-analytics .sys-bars li{grid-template-columns:minmax(80px,110px) 1fr 70px}}
+
+/* Admin shell scrolling: the viewport is locked and only <main> scrolls, and only when its content overflows.
+   Scoped with :has() so resident/official pages keep normal page scroll and pull-to-refresh. */
+html:has(.admin-shell),html:has(.admin-shell) body{height:100%;overflow:hidden;overscroll-behavior-y:none}
+.app-shell.admin-shell{display:flex;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.admin-shell .main-content{flex:1 1 auto;min-width:0;min-height:0;height:100%;max-width:none;overflow-y:auto;overscroll-behavior-y:none;scrollbar-gutter:auto}
+/* The old 1800px cap on <main> moves to its children so the scrollbar stays at the window edge. */
+:where(.admin-shell .main-content)>*{max-width:1704px}
+/* A trailing margin is the usual cause of a few-pixel scroll on pages that otherwise fit. */
+.admin-shell .page-wrap>:last-child,.admin-shell .main-content>:last-child{margin-bottom:0}
+
+/* Admin notification items that link to their page. */
+a.notification-item.notification-link{color:inherit;cursor:pointer;transition:background .16s}
+a.notification-item.notification-link:hover,a.notification-item.notification-link:focus-visible{background:var(--border-soft);outline:none}
+html[data-theme="dark"] a.notification-item.notification-link:hover,html[data-theme="dark"] a.notification-item.notification-link:focus-visible{background:#3b373b}
+
+/* Report analytics (official dashboard): chart tokens per theme, hoverable type rows, aligned status pills. */
+.report-analytics{--ra-bar:#7a2a3d;--ra-bar-active:#4a101e;--ra-grid:rgba(35,24,21,.07);--ra-tick:#8a8079;--ra-tip-bg:#231815;--ra-tip-ink:#f8f3ee;--ra-tip-muted:#c9beb5;--ra-row-hover:rgba(122,42,61,.06)}
+html[data-theme="dark"] .report-analytics{--ra-bar:#d28da3;--ra-bar-active:#f1bdca;--ra-grid:rgba(255,255,255,.05);--ra-tick:#9a9097;--ra-tip-bg:#141114;--ra-tip-ink:#f4f1f3;--ra-tip-muted:#a59ea6;--ra-row-hover:rgba(255,255,255,.05)}
+.ra-daily-body{height:220px;min-width:0}
+.ra-daily-chart{height:100%}
+.ra-grid line{stroke:var(--ra-grid)}
+.ra-axis text{fill:var(--ra-tick);font-size:10px;font-variant-numeric:tabular-nums}
+.ra-bar .recharts-rectangle{fill:var(--ra-bar)}
+.ra-cursor{fill:var(--ra-grid)}
+.ra-tooltip{display:grid;gap:3px;padding:8px 11px;border-radius:9px;background:var(--ra-tip-bg);color:var(--ra-tip-ink);font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.ra-tooltip span{color:var(--ra-tip-muted);font-size:10px}
+.ra-tooltip strong{font-variant-numeric:tabular-nums}
+.ra-daily-table{height:100%;overflow-y:auto;overscroll-behavior:contain}
+.ra-daily-table thead th{position:sticky;top:0;background:var(--card);z-index:1}
+.report-analytics .analytics-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.ra-type-bars{gap:2px}
+.ra-type-bars li{display:block}
+.ra-type-row{display:grid;grid-template-columns:minmax(90px,130px) 1fr auto 14px;align-items:center;gap:8px;width:100%;padding:6px 8px;margin:0 -8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;text-align:left;box-sizing:content-box}
+div.ra-type-row{grid-template-columns:minmax(90px,130px) 1fr auto}
+button.ra-type-row{cursor:pointer;transition:background .15s}
+button.ra-type-row:hover,button.ra-type-row:focus-visible{background:var(--ra-row-hover);outline:none}
+button.ra-type-row:focus-visible{box-shadow:0 0 0 2px #a87981}
+.ra-type-row .analytics-bar-value{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ra-type-row .analytics-bar-value small{color:var(--muted);font-weight:500;font-size:11px}
+.ra-row-chevron{color:var(--muted);opacity:.5;transition:opacity .15s}
+button.ra-type-row:hover .ra-row-chevron{opacity:1}
+.ra-response-card{display:flex;flex-direction:column}
+.ra-status-row{list-style:none;margin:auto 0 0;padding:12px 0 0;border-top:1px solid var(--border-soft);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.ra-status-row li{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+.ra-status-row strong{font-variant-numeric:tabular-nums;color:var(--ink)}
+.ra-empty{flex:1;min-height:120px;display:grid;place-content:center;justify-items:center;gap:5px;padding:18px 12px;text-align:center;color:var(--muted)}
+.ra-empty svg{opacity:.55;margin-bottom:2px}
+.ra-empty strong{color:var(--ink);font-size:12px;font-weight:650}
+.ra-empty span{max-width:280px;font-size:11px;line-height:1.45}
+.report-analytics .analytics-card{display:flex;flex-direction:column}
+@media(max-width:900px){.ra-type-row{grid-template-columns:minmax(80px,105px) 1fr auto 14px}.ra-daily-body{height:200px}}

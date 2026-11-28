@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import { fetchJson } from '@/lib/fetch-json';
 
-const typeNames = {
+export const typeNames = {
   fire: 'Fire',
   medical: 'Medical',
   flood: 'Flooding',
@@ -29,6 +29,8 @@ function toReport(row) {
     location,
     description: row.description,
     author: 'Resident',
+    // Used only to open a direct message with the reporter; never displayed.
+    reporterId: row.reporter_id ?? null,
     created_at: row.created_at,
     media_path: row.media_path ?? row.media_paths?.[0] ?? null,
     media_type: row.media_type ?? row.media_types?.[0] ?? null,

@@ -7,6 +7,6 @@ export const metadata: Metadata = { title: "Admin overview" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const { metrics } = await getAdminUserDirectory();
-  return <AccountOverview metrics={metrics} />;
+  const { metrics, growth } = await getAdminUserDirectory();
+  return <AccountOverview metrics={metrics} growth={growth} />;
 }
