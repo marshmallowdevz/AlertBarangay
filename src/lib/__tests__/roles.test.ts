@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getRequiredRole, getRoleDashboardPath, isAppRole, portalAllowsRole, portalLabels, wrongPortalMessage } from "@/lib/auth/roles";
+import { getRequiredRole, getRoleDashboardPath, isAppRole, isLegacyResidentPath, portalAllowsRole, portalLabels, wrongPortalMessage } from "@/lib/auth/roles";
 
 describe("roles", () => {
   it("sends each role to its own dashboard", () => {
     expect(getRoleDashboardPath("admin")).toBe("/admin/dashboard");
     expect(getRoleDashboardPath("official")).toBe("/official/dashboard");
-    expect(getRoleDashboardPath("resident")).toBe("/resident/dashboard");
+    expect(getRoleDashboardPath("resident")).toBe("/resident-app");
   });
 
   it("rejects unknown roles", () => {
@@ -21,9 +21,17 @@ describe("roles", () => {
     expect(getRequiredRole("/administrator")).toBeNull();
     expect(getRequiredRole("/official/dashboard")).toBe("official");
     expect(getRequiredRole("/officials")).toBeNull();
+    expect(getRequiredRole("/resident-app")).toBe("resident");
+    expect(getRequiredRole("/resident-app/reports")).toBe("resident");
     expect(getRequiredRole("/resident/dashboard")).toBe("resident");
     expect(getRequiredRole("/dashboard")).toBeNull();
     expect(getRequiredRole("/login")).toBeNull();
+  });
+
+  it("recognizes legacy resident URLs without matching the new app route", () => {
+    expect(isLegacyResidentPath("/resident")).toBe(true);
+    expect(isLegacyResidentPath("/resident/dashboard")).toBe(true);
+    expect(isLegacyResidentPath("/resident-app")).toBe(false);
   });
 
   it("only lets residents through the resident portal tab", () => {

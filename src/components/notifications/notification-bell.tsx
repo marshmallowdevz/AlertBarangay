@@ -88,7 +88,7 @@ export function NotificationBell({ userId }: { userId: string }) {
         setItems((current) => current.some((item) => item.id === row.id) ? current : [row, ...current].slice(0, 30));
         const text = describeRef.current(row);
         toast.info(`${text.title}: ${text.body}`);
-        if (document.visibilityState !== "visible") void showDeviceNotification(text.title, text.body, "/resident/dashboard");
+        if (document.visibilityState !== "visible") void showDeviceNotification(text.title, text.body, "/resident-app");
       })
       .subscribe();
     return () => { active = false; void supabase.removeChannel(channel); };

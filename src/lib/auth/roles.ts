@@ -2,7 +2,7 @@ export type AppRole = "resident" | "official" | "admin";
 
 /** Each role has exactly one home dashboard. */
 export const roleDashboardPaths: Record<AppRole, string> = {
-  resident: "/resident/dashboard",
+  resident: "/resident-app",
   official: "/official/dashboard",
   admin: "/admin/dashboard",
 };
@@ -59,10 +59,15 @@ function inArea(pathname: string, area: string) {
   return pathname === area || pathname.startsWith(`${area}/`);
 }
 
+export function isLegacyResidentPath(pathname: string) {
+  return inArea(pathname, "/resident");
+}
+
 /** Which role a protected page area requires, or null for public/shared pages. */
 export function getRequiredRole(pathname: string): AppRole | null {
   if (inArea(pathname, "/admin")) return "admin";
   if (inArea(pathname, "/official")) return "official";
-  if (inArea(pathname, "/resident")) return "resident";
+  if (inArea(pathname, "/resident-app")) return "resident";
+  if (isLegacyResidentPath(pathname)) return "resident";
   return null;
 }

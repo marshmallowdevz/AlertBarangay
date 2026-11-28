@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getRequiredRole } from "@/lib/auth/roles";
+import { getRequiredRole, isLegacyResidentPath } from "@/lib/auth/roles";
 import { resolveAppRole } from "@/lib/auth/resolve-app-role";
 
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -106,6 +106,8 @@ export async function proxy(request: NextRequest) {
   // /admin/*, an official can never open /resident/* or /admin/*, and so on.
   // They land on their own dashboard with a short explanation instead.
   if (requiredRole && resolution.role !== requiredRole) return redirectTo(`${resolution.destination}?notice=forbidden`);
+  // Keep old resident URLs working, but never render the retired dashboard.
+  if (isLegacyResidentPath(pathname)) return redirectTo("/resident-app");
 
   return response;
 }

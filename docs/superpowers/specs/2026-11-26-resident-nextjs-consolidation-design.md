@@ -1,5 +1,7 @@
 # Resident Next.js Dashboard Consolidation
 
+> Superseded: the mobile-first UI in `src/app/resident-app` is now the active resident dashboard at `/resident-app`. See the README for current routing and session behavior.
+
 ## Intent
 
 Make the root Next.js App Router application the single resident dashboard entered after resident sign-in. Preserve the useful resident experience in `resident-app`, the separate Vite application, without keeping a second resident authentication and incident workflow.

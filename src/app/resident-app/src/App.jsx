@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState, useEffect, useRef, Fragment } from "react";
 import {
-  Home, FileText, Megaphone, Bell, ShieldCheck, Phone, CircleUserRound, Clapperboard,
+  Home, FileText, Megaphone, Bell, Phone, CircleUserRound, Clapperboard, MessageCircle,
   Flame, Waves, Car, Zap, Trash2, MapPin, Droplets, HeartPulse, ClipboardList, Clock,
-  CheckCircle2, ChevronDown, ChevronRight, LogOut, User, Shield, Copy,
-  LockKeyhole, Info, Sun, CalendarDays, CircleHelp, ImagePlus, Languages,
+  CheckCircle2, ChevronDown, LogOut, User, Shield, Copy,
+  LockKeyhole, Info, Sun, CircleHelp, ImagePlus, Languages,
   Play, Pause, Volume2, VolumeX,
   ArrowLeft, Eye, EyeOff, Map,
 } from "lucide-react";
@@ -65,7 +65,7 @@ const PAGES = [
   { key: "dashboard", label: "Home", icon: Home },
   { key: "reports", label: "My Reports", icon: FileText },
   { key: "reels", label: "Reels", icon: Clapperboard },
-  { key: "appointments", label: "Appointments", icon: CalendarDays },
+  { key: "messages", label: "Message", icon: MessageCircle },
   { key: "profile", label: "Profile", icon: CircleUserRound },
 ];
 
@@ -117,24 +117,6 @@ const fmtDate = (iso) =>
     month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
   });
 
-const toReport = (row, userId) => ({
-  id: row.id,
-  type: row.type,
-  location: row.location,
-  severity: row.severity,
-  description: row.description,
-  media: row.media_urls || [],
-  status: row.status,
-  date: fmtDate(row.created_at),
-  createdAt: row.created_at,
-  mine: isSameUser(row.user_id, userId),
-  source: "legacy",
-  history: (row.report_history || [])
-    .slice()
-    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-    .map((h) => ({ status: h.status, date: fmtDate(h.created_at) })),
-});
-
 const toIncidentReport = (row, userId, statusHistory = [], mediaUrls = []) => ({
   id: row.id,
   type: incidentLabel(row.type),
@@ -162,6 +144,7 @@ const toNotification = (row) => ({
   type: row.event_type,
   title: row.title,
   body: row.body,
+  createdAt: row.created_at,
   time: fmtDate(row.created_at),
   read: Boolean(row.read),
 });
@@ -174,15 +157,10 @@ const isSameUser = (left, right) =>
   Boolean(left && right && String(left).toLowerCase() === String(right).toLowerCase());
 
 async function fetchReports(userId) {
-  const [legacyResult, incidentResult] = await Promise.all([
-    supabase.from("reports")
-      .select("*, report_history(status, created_at)")
-      .order("created_at", { ascending: false }),
-    supabase.from("incidents")
-      .select("id, eid, type, description, lat, lng, status, reporter_id, media_path, media_type, media_paths, media_types, created_at")
-      .eq("reporter_id", userId)
-      .order("created_at", { ascending: false }),
-  ]);
+  const incidentResult = await supabase.from("incidents")
+    .select("id, eid, type, description, lat, lng, status, reporter_id, media_path, media_type, media_paths, media_types, created_at")
+    .eq("reporter_id", userId)
+    .order("created_at", { ascending: false });
   const incidents = incidentResult.data || [];
   const resolvedIncidents = incidentResult.error
     ? []
@@ -201,22 +179,20 @@ async function fetchReports(userId) {
     events.push(event);
     incidentHistory.set(event.incident_id, events);
   }
-  const reports = [
-    ...(legacyResult.data || []).map((row) => toReport(row, userId)),
-    ...resolvedIncidents.map((row) => toIncidentReport(
+  const reports = resolvedIncidents.map((row) => toIncidentReport(
       row,
       userId,
       incidentHistory.get(row.id) || [],
       row.media_urls || [],
-    )),
-  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  return { error: legacyResult.error || incidentResult.error || historyResult.error, reports };
+    )).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return { error: incidentResult.error || historyResult.error, reports };
 }
 
 async function fetchNotifications(userId) {
   const { data, error } = await supabase
     .from("notifications")
-    .select("id, event_type, title, body, report_id, announcement_id, incident_id, created_at")
+    .select("id, event_type, title, body, incident_id, recipient_id, audience, created_at")
+    .or(`recipient_id.eq.${userId},and(audience.eq.all,recipient_id.is.null)`)
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) return { error, notifications: [] };
@@ -574,7 +550,7 @@ function ReelPostMedia({ post }) {
 
 export default function App() {
   const [session, setSession] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(!isConfigured);
   // Id of the signed-in account once it is confirmed to be a resident.
   const [verifiedUserId, setVerifiedUserId] = useState("");
   const [authNotice, setAuthNotice] = useState("");
@@ -641,6 +617,7 @@ export default function App() {
 
   // Who is logged in? Supabase remembers the login after a refresh.
   useEffect(() => {
+    if (!supabase) return undefined;
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setAuthReady(true);
@@ -648,6 +625,7 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
       if (!newSession) {
+        navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
         setReports([]);
         setNotifications([]);
         setPage("dashboard");
@@ -655,6 +633,10 @@ export default function App() {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (isConfigured && authReady && !session) window.location.replace("/login");
+  }, [authReady, session]);
 
   // Role gate: only resident accounts may use this app.
   useEffect(() => {
@@ -732,20 +714,18 @@ export default function App() {
       const requestId = ++reelLoadRequestRef.current;
       setReelsLoading(true);
       try {
-        const [communityResult, incidentResult, reportResult] = await Promise.all([
+        const [communityResult, incidentResult] = await Promise.all([
           supabase.from("community_posts").select("*").order("created_at", { ascending: false }).limit(50),
           supabase.from("incidents")
             .select("id, eid, type, description, lat, lng, status, reporter_id, media_path, media_type, media_paths, media_types, created_at")
             .order("created_at", { ascending: false })
             .limit(50),
-          supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(50),
         ]);
 
         if (!active || requestId !== reelLoadRequestRef.current) return;
 
         if (communityResult.error) console.error("Unable to load community posts for Reels.", communityResult.error);
         if (incidentResult.error) console.error("Unable to load emergency incidents for Reels.", incidentResult.error);
-        if (reportResult.error) console.error("Unable to load legacy emergency reports for Reels.", reportResult.error);
 
         const [communityPosts, incidents] = await Promise.all([
           communityResult.error ? [] : resolveCommunityPosts(supabase, communityResult.data || []),
@@ -756,21 +736,6 @@ export default function App() {
               canReadAll: user.role === "Admin",
             }),
         ]);
-        const legacyReports = reportResult.error ? [] : (reportResult.data || []).map((report) => ({
-          ...report,
-          media_urls: Array.isArray(report.media_urls)
-            ? report.media_urls
-            : report.media_urls
-              ? [report.media_urls]
-              : [],
-        })).map((report) => ({
-          ...report,
-          displayMediaUrl: report.media_urls[0] || "",
-          displayMediaType: report.media_urls[0]
-            ? getCommunityPostMediaKind({ media_url: report.media_urls[0] })
-            : "image",
-        }));
-
         const items = [
           ...communityPosts.map((post) => ({
             ...post,
@@ -782,11 +747,6 @@ export default function App() {
             reelKind: "incident",
             reelKey: `incident-${incident.id}`,
           })),
-          ...legacyReports.map((report) => ({
-            ...report,
-            reelKind: "legacy-report",
-            reelKey: `report-${report.id}`,
-          })),
         ].sort((left, right) => new Date(right.created_at) - new Date(left.created_at));
 
         if (active && requestId === reelLoadRequestRef.current) {
@@ -794,7 +754,6 @@ export default function App() {
           const failedSources = [
             communityResult.error && "community posts",
             incidentResult.error && "emergency reports",
-            reportResult.error && "older emergency reports",
           ].filter(Boolean);
           setReelsFeedError(failedSources.length
             ? `Some Reels content could not load: ${failedSources.join(", ")}.`
@@ -815,8 +774,6 @@ export default function App() {
       .on("postgres_changes", { event: "*", schema: "public", table: "community_posts" }, loadReelItems)
       .on("postgres_changes", { event: "*", schema: "public", table: "incidents" }, loadReelItems)
       .on("postgres_changes", { event: "*", schema: "public", table: "incidents", filter: `reporter_id=eq.${userId}` }, refreshReports)
-      .on("postgres_changes", { event: "*", schema: "public", table: "reports" }, loadReelItems)
-      .on("postgres_changes", { event: "*", schema: "public", table: "reports", filter: `user_id=eq.${userId}` }, refreshReports)
       .subscribe();
     loadReelItems();
     supabase.from("community_announcements").select("*").order("created_at", { ascending: false })
@@ -834,6 +791,7 @@ export default function App() {
     let active = true;
     const channel = supabase.channel("resident-notifications")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, ({ new: row }) => {
+        if (row.recipient_id !== userId && !(row.audience === "all" && !row.recipient_id)) return;
         const notification = { ...toNotification(row), read: false };
         setNotifications((current) => {
           const existing = current.find((item) => item.id === notification.id);
@@ -923,16 +881,6 @@ export default function App() {
       reloadReelsRef.current?.(),
     ]);
     setToast("Emergency report submitted.");
-  };
-
-  const cancelReport = async (id) => {
-    const { data, error } = await supabase.from("reports").delete().eq("id", id).select();
-    if (error || !data || data.length === 0) {
-      setToast("Only pending reports can be cancelled.");
-      return;
-    }
-    setReports((prev) => prev.filter((r) => r.id !== id));
-    setToast("Report cancelled.");
   };
 
   const sendMessage = async (event) => {
@@ -1184,7 +1132,6 @@ export default function App() {
               myCount={myReports.length}
               inProgress={inProgress}
               resolved={resolved}
-              unread={unread}
               goTo={goTo}
               openReport={openEmergencyReport}
               openMap={openIncidentMap}
@@ -1212,7 +1159,6 @@ export default function App() {
               </div>
               <ReportTable
                 rows={myReports}
-                onCancel={cancelReport}
                 language={language}
                 empty={
                   myReports.length === 0
@@ -1411,7 +1357,7 @@ export default function App() {
 
 /* ---------- Dashboard ---------- */
 
-function DashboardPage({ myCount, inProgress, resolved, unread, goTo, openReport, openMap, copyNumber, language }) {
+function DashboardPage({ myCount, inProgress, resolved, goTo, openReport, openMap, copyNumber, language }) {
   const stats = [
     { icon: ClipboardList, value: myCount, label: tr("My Reports", language), sub: tr("View your submitted reports", language), to: "reports" },
     { icon: Clock, value: inProgress, label: tr("In Progress", language), sub: tr("Reports being reviewed", language), to: "reports" },
@@ -1518,7 +1464,7 @@ function TypeGrid({ onPick, language = "en" }) {
 
 function ReportTable({ rows, onCancel, empty, language = "en" }) {
   const [openId, setOpenId] = useState(null);
-  const detailed = Boolean(onCancel);
+  const detailed = true;
   if (rows.length === 0) return <p className="empty">{tr(empty, language)}</p>;
   return (
     <div className="table-wrap">
@@ -1546,7 +1492,7 @@ function ReportTable({ rows, onCancel, empty, language = "en" }) {
                       <button className="btn btn-outline report-details-btn" onClick={() => setOpenId(open ? null : r.id)}>
                         {open ? tr("Hide details", language) : tr("Details", language)}
                       </button>
-                      {r.source !== "incident" && r.status === "Pending" && (
+                      {onCancel && r.source !== "incident" && r.status === "Pending" && (
                         <button className="link-btn danger" onClick={() => onCancel(r.id)}>{tr("Cancel", language)}</button>
                       )}
                     </td>
@@ -1874,8 +1820,8 @@ function SetupNotice({ detail }) {
           </li>
           <li>
             It has exactly these two lines, with no quotes and no spaces around the equals sign:
-            <pre>{`VITE_SUPABASE_URL=https://your-project-id.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key`}</pre>
+            <pre>{`NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key`}</pre>
           </li>
           <li>
             Stop the dev server with <code>Ctrl+C</code> and run <code>npm run dev</code> again.

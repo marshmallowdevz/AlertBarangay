@@ -1,10 +1,10 @@
 /* AlertBarangay service worker: offline shell + notification clicks. */
-const VERSION = "ab-v1";
+const VERSION = "ab-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
-// Only the resident dashboard is kept for offline use, so a resident can still
+// Only the resident app is kept for offline use, so a resident can still
 // write a report (it is queued on the device and sent when back online).
-const OFFLINE_PAGES = ["/resident/dashboard"];
+const OFFLINE_PAGES = ["/resident-app"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/manifest.webmanifest", "/icons/icon-192.png"])).catch(() => undefined));
