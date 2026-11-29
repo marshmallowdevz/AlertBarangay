@@ -12,7 +12,8 @@
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "cap:sync": "node scripts/cap-sync.mjs",
     "cap:open": "npx cap open android",
-    "apk:build": "node scripts/build-apk.mjs"
+    "apk:build": "node scripts/build-apk.mjs",
+    "icons": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

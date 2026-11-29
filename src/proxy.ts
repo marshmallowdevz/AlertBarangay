@@ -113,4 +113,6 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };
+// Static assets skip the session check (and stay available in maintenance mode): generated
+// icons (/icon/*, /apple-icon), public files and the APK download.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|icon/|apple-icon|downloads/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };

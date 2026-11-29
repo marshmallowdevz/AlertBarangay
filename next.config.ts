@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Browsers and crawlers that ask for /favicon.ico directly get the generated logo (src/app/icon.tsx).
+  async rewrites() {
+    return [{ source: "/favicon.ico", destination: "/icon/32" }];
+  },
 };
 
 export default nextConfig;
