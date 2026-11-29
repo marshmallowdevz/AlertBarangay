@@ -2,16 +2,55 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Download, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle, Smartphone, X } from "lucide-react";
 import "./apk-download.css";
 
-/** Where the APK is served. Default: public/downloads/AlertBarangay.apk (see public/downloads/README.md). */
-export const APK_DOWNLOAD_URL = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL?.trim() || "/downloads/AlertBarangay.apk";
+/**
+ * Where the APK is served. Default: public/downloads/AlertBarangay.apk (docs/android-apk.md).
+ * Set NEXT_PUBLIC_APK_DOWNLOAD_URL to host it elsewhere, or to "none" to show "not available yet".
+ */
+const configuredApkUrl = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL?.trim() || "";
+export const APK_DISABLED = configuredApkUrl.toLowerCase() === "none";
+export const APK_DOWNLOAD_URL = APK_DISABLED || !configuredApkUrl ? "/downloads/AlertBarangay.apk" : configuredApkUrl;
+
+type Availability = "checking" | "available" | "missing";
+
+/**
+ * Confirms the APK can be downloaded. Same-site files get a HEAD request (so a missing file
+ * isn't saved as a broken "AlertBarangay.apk" HTML page); external links can't be checked
+ * across origins and are trusted.
+ */
+async function checkApk(): Promise<Exclude<Availability, "checking">> {
+  if (APK_DISABLED) return "missing";
+  const url = new URL(APK_DOWNLOAD_URL, window.location.href);
+  if (url.origin !== window.location.origin) return "available";
+  try {
+    const response = await fetch(url, { method: "HEAD", cache: "no-store" });
+    const type = response.headers.get("content-type") || "";
+    // A 200 with an HTML body means a fallback page, not the APK.
+    return response.ok && !type.startsWith("text/html") ? "available" : "missing";
+  } catch {
+    return "available";
+  }
+}
+
+/** Starts the APK download without leaving the page. */
+export function startApkDownload() {
+  const link = document.createElement("a");
+  link.href = APK_DOWNLOAD_URL;
+  link.download = "AlertBarangay.apk";
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
 
 type Lang = "en" | "fil" | "ceb";
 const copy: Record<Lang, {
   button: string; title: string; intro: string; download: string; stepsTitle: string; steps: string[];
   note: string; unavailable: string; bannerTitle: string; bannerText: string; dismiss: string; close: string;
+  preparing: string; started: string; startedHint: string; again: string;
 }> = {
   en: {
     button: "Download Android App (.apk)",
@@ -20,13 +59,17 @@ const copy: Record<Lang, {
     download: "Download .apk",
     stepsTitle: "How to install",
     steps: [
-      "Tap **Download .apk** and wait for the download to finish.",
+      "The download starts automatically (if it doesn't, tap **Download .apk again**). Wait for it to finish.",
       "Open the downloaded **AlertBarangay.apk** from your notifications or the Files / Downloads app.",
       "If Android says installs from this source aren't allowed, tap **Settings** and turn on **Allow from this source** (on older phones: **Settings > Security > Unknown sources**).",
       "Go back and tap **Install**, then **Open**. Sign in with your usual account.",
     ],
     note: "The app is safe to install: it opens the same AlertBarangay website you're using now. You can turn \"Allow from this source\" off again after installing.",
     unavailable: "The Android app isn't available for download yet. Please check back later.",
+    preparing: "Preparing your download…",
+    started: "Your download of AlertBarangay.apk has started automatically.",
+    startedHint: "Didn't start, or want it again? Tap below.",
+    again: "Download .apk again",
     bannerTitle: "AlertBarangay for Android",
     bannerText: "Get the app for faster emergency reporting.",
     dismiss: "Dismiss",
@@ -39,13 +82,17 @@ const copy: Record<Lang, {
     download: "I-download ang .apk",
     stepsTitle: "Paano i-install",
     steps: [
-      "Pindutin ang **I-download ang .apk** at hintaying matapos ang download.",
+      "Kusang magsisimula ang download (kung hindi, pindutin ang **I-download muli ang .apk**). Hintaying matapos ito.",
       "Buksan ang **AlertBarangay.apk** mula sa notifications o sa Files / Downloads app.",
       "Kung sabihin ng Android na hindi pinapayagan ang install mula rito, pindutin ang **Settings** at i-on ang **Allow from this source** (sa lumang phone: **Settings > Security > Unknown sources**).",
       "Bumalik at pindutin ang **Install**, saka **Open**. Mag-sign in gamit ang iyong account.",
     ],
     note: "Ligtas itong i-install: binubuksan nito ang parehong AlertBarangay website na gamit mo ngayon. Maaari mong i-off muli ang \"Allow from this source\" pagkatapos mag-install.",
     unavailable: "Wala pang Android app na mada-download. Pakisubukan muli mamaya.",
+    preparing: "Inihahanda ang iyong download…",
+    started: "Awtomatikong nagsimula ang pag-download ng AlertBarangay.apk.",
+    startedHint: "Hindi nagsimula, o gusto mo ulit? Pindutin sa ibaba.",
+    again: "I-download muli ang .apk",
     bannerTitle: "AlertBarangay para sa Android",
     bannerText: "Kunin ang app para sa mas mabilis na pag-uulat.",
     dismiss: "Isara",
@@ -58,13 +105,17 @@ const copy: Record<Lang, {
     download: "I-download ang .apk",
     stepsTitle: "Unsaon pag-install",
     steps: [
-      "Pinduta ang **I-download ang .apk** ug hulata nga mahuman ang download.",
+      "Awtomatikong magsugod ang download (kung dili, pinduta ang **I-download usab ang .apk**). Hulata nga mahuman.",
       "Ablihi ang **AlertBarangay.apk** gikan sa notifications o sa Files / Downloads app.",
       "Kung moingon ang Android nga dili tugotan ang install gikan niini, pinduta ang **Settings** ug i-on ang **Allow from this source** (sa daan nga phone: **Settings > Security > Unknown sources**).",
       "Balik ug pinduta ang **Install**, unya **Open**. Mag-sign in sa imong account.",
     ],
     note: "Luwas kini i-install: gibuksan niini ang parehas nga AlertBarangay website nga imong gigamit karon. Mahimo nimong i-off pag-usab ang \"Allow from this source\" human sa pag-install.",
     unavailable: "Wala pay Android app nga ma-download. Palihug balik sunod.",
+    preparing: "Giandam ang imong download…",
+    started: "Awtomatikong nagsugod ang pag-download sa AlertBarangay.apk.",
+    startedHint: "Wala nagsugod, o gusto nimo usab? Pinduta sa ubos.",
+    again: "I-download usab ang .apk",
     bannerTitle: "AlertBarangay para sa Android",
     bannerText: "Kuhaa ang app para paspas nga pag-report.",
     dismiss: "Isira",
@@ -98,11 +149,23 @@ export function useApkOffer() {
 const rich = (text: string) => text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
   part.startsWith("**") ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
 
-export function ApkInstallDialog({ open, onClose, lang = "en" }: { open: boolean; onClose: () => void; lang?: Lang }) {
+/**
+ * Install-help dialog. When it opens it confirms the APK exists and, with `autoDownload`
+ * (the default), starts the download right away, then offers "Download .apk again".
+ */
+export function ApkInstallDialog({ open, onClose, lang = "en", autoDownload = true }: { open: boolean; onClose: () => void; lang?: Lang; autoDownload?: boolean }) {
   const text = copy[lang] ?? copy.en;
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [availability, setAvailability] = useState<Availability>("checking");
+  const [started, setStarted] = useState(false);
+
+  // Each opening starts fresh (adjusting state during render, not in an effect).
+  const [seenOpen, setSeenOpen] = useState(open);
+  if (seenOpen !== open) {
+    setSeenOpen(open);
+    if (open) { setAvailability("checking"); setStarted(false); }
+  }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -110,16 +173,17 @@ export function ApkInstallDialog({ open, onClose, lang = "en" }: { open: boolean
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    // Same-site file: check it has been uploaded, so we can say so instead of a 404 download.
     let active = true;
-    const url = new URL(APK_DOWNLOAD_URL, window.location.href);
-    if (url.origin === window.location.origin) {
-      fetch(url, { method: "HEAD", cache: "no-store" })
-        .then((response) => { if (active) setAvailable(response.ok); })
-        .catch(() => { if (active) setAvailable(true); });
-    }
+    void checkApk().then((result) => {
+      if (!active) return;
+      setAvailability(result);
+      if (result === "available" && autoDownload) {
+        startApkDownload();
+        setStarted(true);
+      }
+    });
     return () => { active = false; document.removeEventListener("keydown", onKey); previous?.focus?.(); };
-  }, [open, onClose]);
+  }, [open, onClose, autoDownload]);
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(<div className="apk-overlay" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -130,9 +194,18 @@ export function ApkInstallDialog({ open, onClose, lang = "en" }: { open: boolean
         <button ref={closeRef} type="button" className="apk-close" onClick={onClose} aria-label={text.close}><X size={18} /></button>
       </header>
       <p className="apk-intro">{text.intro}</p>
-      {available === false
-        ? <p className="apk-unavailable" role="status">{text.unavailable}</p>
-        : <a className="apk-primary" href={APK_DOWNLOAD_URL} download="AlertBarangay.apk" rel="noopener"><Download size={18} aria-hidden="true" />{text.download}</a>}
+      <div aria-live="polite">
+        {availability === "missing"
+          ? <p className="apk-unavailable" role="status">{text.unavailable}</p>
+          : availability === "checking"
+            ? <p className="apk-status checking"><LoaderCircle className="apk-spin" size={16} aria-hidden="true" />{text.preparing}</p>
+            : <>
+              {started && <p className="apk-status started"><CheckCircle2 size={18} aria-hidden="true" /><span><strong>{text.started}</strong><small>{text.startedHint}</small></span></p>}
+              <a className="apk-primary" href={APK_DOWNLOAD_URL} download="AlertBarangay.apk" rel="noopener">
+                <Download size={18} aria-hidden="true" />{started ? text.again : text.download}
+              </a>
+            </>}
+      </div>
       <h3 className="apk-steps-title">{text.stepsTitle}</h3>
       <ol className="apk-steps">{text.steps.map((step, index) => <li key={index}>{rich(step)}</li>)}</ol>
       <p className="apk-note">{text.note}</p>

@@ -226,6 +226,7 @@
   right: max(16px, env(safe-area-inset-right));
   bottom: max(104px, calc(env(safe-area-inset-bottom) + 92px));
   width: min(410px, calc(100% - 32px));
+  max-height: calc(100vh - 190px);
   max-height: calc(100dvh - 190px);
   overflow: auto;
   padding: 20px;
@@ -283,7 +284,7 @@
 .incident-submit { width: 100%; min-height: 44px; justify-content: center; }
 .incident-submit:disabled { opacity: .55; cursor: not-allowed; }
 
-.incident-success-panel { top: 50%; right: 50%; bottom: auto; transform: translate(50%, -50%); width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 190px); text-align: center; }
+.incident-success-panel { top: 50%; right: 50%; bottom: auto; transform: translate(50%, -50%); width: min(420px, calc(100% - 32px)); max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px); text-align: center; }
 .incident-success-panel .incident-panel-close { position: absolute; top: 13px; right: 13px; }
 .incident-success-icon { width: 48px; height: 48px; margin: 4px auto 12px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #38784b; }
 .incident-success-panel h2 { margin: 8px 0; font-size: 1.2rem; }
@@ -351,7 +352,7 @@ html[data-theme="dark"] .incident-cluster { border-color: rgba(40, 34, 41, .9); 
   .legend-badge { width: 16px; height: 16px; }
   .legend-badge svg { width: 10px; height: 10px; }
   .reels-map-report { align-self: flex-end; min-height: 44px; padding: 0 12px; font-size: .8rem; }
-  .incident-report-panel { top: auto; right: 8px; bottom: max(94px, calc(env(safe-area-inset-bottom) + 88px)); width: calc(100% - 16px); max-height: min(66dvh, 560px); padding: 16px; border-radius: 16px; }
+  .incident-report-panel { top: auto; right: 8px; bottom: max(94px, calc(env(safe-area-inset-bottom) + 88px)); width: calc(100% - 16px); max-height: min(66vh, 560px); max-height: min(66dvh, 560px); padding: 16px; border-radius: 16px; }
   .incident-location-picker-banner { bottom: max(166px, calc(env(safe-area-inset-bottom) + 156px)); width: calc(100% - 20px); padding: 9px 10px; }
   .incident-location-picker-banner p { font-size: .74rem; }
   .incident-report-heading { margin-bottom: 11px; }
@@ -359,5 +360,5 @@ html[data-theme="dark"] .incident-cluster { border-color: rgba(40, 34, 41, .9); 
   .incident-location-heading { align-items: flex-start; flex-direction: column; }
   .incident-location-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .incident-location-actions .incident-use-location { justify-content: center; min-height: 40px; padding: 7px 5px; font-size: .69rem; white-space: nowrap; }
-  .incident-success-panel { top: 50%; right: 50%; bottom: auto; width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 180px); }
+  .incident-success-panel { top: 50%; right: 50%; bottom: auto; width: min(420px, calc(100% - 24px)); max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
 }

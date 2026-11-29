@@ -776,6 +776,7 @@ td.row-actions > * { margin-right: 12px; }
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
@@ -985,18 +986,48 @@ td.row-actions > * { margin-right: 12px; }
   text-align: center;
 }
 .reel-compose-hidden { display: none; }
+/* Composer: centred card on wider screens. Its height is capped (vh first, for in-app
+   browsers such as Messenger that don't support dvh) and it scrolls inside, so the header
+   and every upload option stay reachable. */
 .reel-compose-open {
   position: fixed;
   z-index: 80;
   top: 50%;
   left: 50%;
   width: min(560px, calc(100vw - 28px));
-  max-height: calc(100dvh - 32px - env(safe-area-inset-top));
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top));
   margin: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 20px;
   transform: translate(-50%, -50%);
 }
+/* Phones: a bottom sheet. Anchored to the bottom edge, its top can never be pushed above
+   the screen, whatever the viewport height or browser. */
+@media (max-width: 600px) {
+  .reel-compose-open {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 88vh;
+    max-height: calc(88dvh - env(safe-area-inset-top));
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    transform: none;
+    animation: reel-compose-up .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  /* Keep the title and Close button visible while the form scrolls. */
+  .reel-compose-open > .card-head {
+    position: sticky; top: -18px; z-index: 2; margin: -18px -16px 4px; padding: 18px 16px 10px;
+    background: inherit; border-radius: 20px 20px 0 0;
+  }
+}
+@keyframes reel-compose-up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .reel-compose-open { animation: none; } }
 body:has(.reel-compose-open)::before {
   position: fixed;
   z-index: 79;
@@ -1017,7 +1048,6 @@ body:has(.reel-compose-open)::before {
   .reel-feed > .reel-card { border-radius: 14px; }
   .reel-card .reel-overlay { gap: 8px; padding: 20px 16px calc(108px + env(safe-area-inset-bottom)); }
   .reel-card .reel-report-overlay h3 { font-size: 1.2rem; }
-  .reel-compose-open { padding: 18px 16px; }
 }
 
 
@@ -1120,6 +1150,7 @@ html[data-theme="dark"] .notif-row-dismiss { background: var(--cream); }
   .ab-resident-app .notif-pop {
     position: fixed; left: 12px; right: 12px; width: auto;
     top: calc(max(16px, env(safe-area-inset-top)) + 58px);
+    max-height: min(450px, calc(100vh - 176px));
     max-height: min(450px, calc(100dvh - max(16px, env(safe-area-inset-top)) - 160px));
   }
 }

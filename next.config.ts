@@ -13,7 +13,19 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // public/downloads/*.apk: Android needs this type to offer "Install", and with
+      // X-Content-Type-Options: nosniff a wrong type can't be corrected by the browser.
+      {
+        source: "/downloads/:file(.+\\.apk)",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: 'attachment; filename="AlertBarangay.apk"' },
+          { key: "Cache-Control", value: "public, max-age=300, must-revalidate" },
+        ],
+      },
+    ];
   },
   // Browsers and crawlers that ask for /favicon.ico directly get the generated logo (src/app/icon.tsx).
   async rewrites() {

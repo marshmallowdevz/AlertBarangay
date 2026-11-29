@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Camera, ImagePlus, Images, Video, X } from "lucide-react";
 import "./MediaSourceChooser.css";
 
@@ -15,6 +15,16 @@ export default function MediaSourceChooser({
   const videoCameraRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [cameraChoicesOpen, setCameraChoicesOpen] = useState(false);
+  const optionsRef = useRef(null);
+  const optionsId = useId();
+
+  // The options open inline (pushing content down), so a scrolling modal can never clip
+  // them. Bring them fully into view, e.g. near the bottom of a phone sheet.
+  useEffect(() => {
+    if (!open) return undefined;
+    const frame = requestAnimationFrame(() => optionsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    return () => cancelAnimationFrame(frame);
+  }, [open, cameraChoicesOpen]);
 
   const close = () => {
     setOpen(false);
@@ -40,6 +50,7 @@ export default function MediaSourceChooser({
         type="button"
         disabled={disabled}
         aria-expanded={open}
+        aria-controls={open ? optionsId : undefined}
         onClick={() => {
           setCameraChoicesOpen(false);
           setOpen((current) => !current);
@@ -49,12 +60,19 @@ export default function MediaSourceChooser({
       </button>
 
       {open && (
-        <div className="media-source-options" role="group" aria-label="Choose where to get media">
+        <div
+          ref={optionsRef}
+          id={optionsId}
+          className="media-source-options"
+          role="group"
+          aria-label="Choose where to get media"
+          onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
+        >
           {!cameraChoicesOpen ? (
             <>
               <strong>Choose a source</strong>
               <button type="button" className="media-source-option" onClick={() => openPicker(galleryRef)}>
-                <Images size={17} /> Choose from gallery
+                <Images size={17} /> Upload from device
               </button>
               <button type="button" className="media-source-option" onClick={() => {
                 if (allowVideos) setCameraChoicesOpen(true);

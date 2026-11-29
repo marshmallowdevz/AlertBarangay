@@ -30,7 +30,7 @@ The Android app is a [Capacitor](https://capacitorjs.com) shell that opens the *
    ```
 
    Also set the same two variables in your hosting provider (they're used by the website's download button).
-3. **Install Android Studio** (https://developer.android.com/studio). It includes the Android SDK and a compatible JDK (JDK 21). Open it once and let it finish downloading the SDK.
+3. **Install Android Studio** (https://developer.android.com/studio). It includes the Android SDK and a compatible JDK (JDK 21). Open it once and let it    finish downloading the SDK.
 
 ## Build the APK: option A, Android Studio
 
@@ -70,6 +70,12 @@ cd android
 gradlew.bat assembleDebug      # Windows
 ./gradlew assembleDebug        # macOS / Linux
 ```
+
+## Build the APK: option C, GitHub Actions (no Android Studio)
+
+`.github/workflows/build-apk.yml` builds the debug APK on GitHub on every push to `main`, or on demand from **Actions > Build Android APK > Run workflow**. It uses Node 22 and Java 21 (what Capacitor 8 requires), runs `npm ci`, `npm run cap:sync` and `./gradlew assembleDebug`, and uploads `app-debug.apk` as the artifact **AlertBarangay-apk** (kept 30 days).
+
+Download the artifact from the run's summary page, unzip it, and rename `app-debug.apk` to `public/downloads/AlertBarangay.apk` to publish it as below. The app URL defaults to `https://alertbarangay.vercel.app`; to change it, add a repository variable `NEXT_PUBLIC_APP_URL` under **Settings > Secrets and variables > Actions > Variables**.
 
 ## Publish the download
 

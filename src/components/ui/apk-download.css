@@ -99,3 +99,16 @@ html[data-theme="dark"] .apk-overlay, html[data-theme="dark"] .apk-banner, html[
 .apk-banner-x:hover { background: var(--apk-surface); color: var(--apk-ink); }
 
 @media (prefers-reduced-motion: reduce) { .apk-overlay, .apk-dialog, .apk-banner { animation: none; } }
+
+/* Download status: preparing (spinner) and started (green confirmation above "Download .apk again"). */
+.apk-status { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; font-size: .87rem; line-height: 1.45; }
+.apk-status.checking { align-items: center; background: var(--apk-surface); color: var(--apk-muted); }
+.apk-status.started { border: 1px solid rgba(47, 168, 104, .35); background: rgba(47, 168, 104, .12); color: #1f6b43; }
+html[data-theme="dark"] .apk-status.started { color: #a6e6c0; }
+.apk-status.started svg { flex: none; margin-top: 1px; }
+.apk-status.started span { display: grid; gap: 2px; }
+.apk-status.started strong { font-weight: 700; }
+.apk-status.started small { font-size: .8rem; opacity: .85; }
+.apk-spin { animation: apk-spin .8s linear infinite; }
+@keyframes apk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .apk-spin { animation: none; } }
