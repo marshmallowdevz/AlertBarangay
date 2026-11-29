@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "@/components/ui/toaster";
 import { ServiceWorkerRegistration } from "@/components/ui/service-worker";
+import { NativeBackButton } from "@/components/native/native-back-button";
 import { themeBootScript } from "@/lib/theme";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { LANG_COOKIE, isLang } from "@/lib/i18n/messages";
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <I18nProvider initialLang={lang}>
           {children}
           <ServiceWorkerRegistration />
+          <NativeBackButton />
         </I18nProvider>
         <Toaster />
       </body>

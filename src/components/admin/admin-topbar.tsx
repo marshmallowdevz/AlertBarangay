@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Check, LoaderCircle, LogOut, Moon, Monitor, Pencil, Sun, X } from "lucide-react";
+import { Bell, Check, LoaderCircle, Moon, Monitor, Pencil, Sun, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { readSavedTheme, resolveTheme, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
 import { usePopoverDismiss } from "@/lib/hooks/use-dismiss";
+import { ProfileMenu } from "@/components/ui/profile-menu";
+import { AiOrb, AssistantPanel } from "@/components/assistant/assistant-chat";
+import { queueAnnouncementDraft, type AnnouncementDraft } from "@/lib/chat/announcement-draft";
 
 type Notification = { id: string; event_type: string; message: string; created_at: string; read_at: string | null };
 type Menu = "notifications" | "appearance" | "profile";
@@ -27,7 +30,7 @@ async function fetchFeed(offset: number): Promise<Feed | null> {
   }
 }
 
-export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: string; initialName: string; initialAvatarUrl: string }) {
+export function AdminTopbar({ userId, email, initialName, initialAvatarUrl }: { userId: string; email: string; initialName: string; initialAvatarUrl: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -39,6 +42,15 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
   const [loading, setLoading] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  // The assistant drawer mounts on first open, then stays mounted so a reply keeps streaming.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMounted, setAssistantMounted] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  const handleAnnouncementDraft = useCallback((draft: AnnouncementDraft) => {
+    queueAnnouncementDraft(draft);
+    setAssistantOpen(false);
+    if (pathname !== "/admin/announcements") router.push("/admin/announcements");
+  }, [pathname, router]);
   const [theme, setTheme] = useState<Theme>(readSavedTheme);
   const avatarUrl = initialAvatarUrl;
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -118,13 +130,19 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
     setLoadingOlder(false);
   }
 
+  // Throws on failure so the profile menu can show an error and let the admin retry.
   async function signOut() {
-    await createSupabaseBrowserClient().auth.signOut();
+    const { error } = await createSupabaseBrowserClient().auth.signOut();
+    if (error) throw error;
     router.replace("/login"); router.refresh();
   }
 
   return <div className="admin-topbar">
     <div className="topbar-actions">
+      <button type="button" className="ai-trigger" aria-haspopup="dialog" aria-expanded={assistantOpen} onClick={() => { setMenu(null); setAssistantMounted(true); setAssistantOpen(true); }}>
+        <AiOrb size={20} /><span>AI Assistant</span>
+      </button>
+      {assistantMounted && <AssistantPanel open={assistantOpen} onClose={closeAssistant} audience="staff" userId={userId} displayName={initialName} variant="drawer" onUseAnnouncement={handleAnnouncementDraft} />}
       <div className="topbar-popover-wrap theme-wrap" ref={appearanceRef}>
         <button type="button" className="theme-control" aria-label="Appearance" aria-haspopup="menu" aria-expanded={menu === "appearance"} onClick={() => toggleMenu("appearance")}>
           <Monitor size={15} /><span>Appearance</span>
@@ -153,10 +171,17 @@ export function AdminTopbar({ email, initialName, initialAvatarUrl }: { email: s
         </div>}
       </div>
       <div className="topbar-popover-wrap" ref={profileRef}>
-        <button type="button" className="mini-avatar avatar-trigger" aria-label="Open profile menu" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => toggleMenu("profile")}>{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</button>
-        {menu === "profile" && <div className="topbar-popover profile-popover">
-          <div className="profile-summary"><span className="profile-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}</span><span><strong>{initialName || "Administrator"}</strong><small>{email}</small></span></div><Link href="/admin/profile" className="profile-menu-item" onClick={closeMenu}><Pencil size={15} />Edit profile</Link><button type="button" className="profile-menu-item" onClick={() => { closeMenu(); void signOut(); }}><LogOut size={15} />Sign out</button>
-        </div>}
+        <ProfileMenu
+          name={initialName || "Administrator"}
+          email={email}
+          avatarUrl={avatarUrl}
+          triggerClassName="mini-avatar avatar-trigger"
+          trigger={avatarUrl ? <img src={avatarUrl} alt="" /> : "AB"}
+          open={menu === "profile"}
+          onOpenChange={(next) => setMenu(next ? "profile" : null)}
+          actions={[{ id: "edit", label: "Edit profile", icon: <Pencil size={16} aria-hidden="true" />, href: "/admin/profile" }]}
+          onSignOut={signOut}
+        />
       </div>
     </div>
   </div>;

@@ -29,6 +29,9 @@ import MapView from './MapView';
 import AnalyticsView from './AnalyticsView';
 import LoadingIndicator from './LoadingIndicator';
 import { useModalDismiss, usePopoverDismiss } from '@/lib/hooks/use-dismiss';
+import { AssistantDrawerButton } from '@/components/assistant/assistant-chat';
+import { ProfileMenu } from '@/components/ui/profile-menu';
+import { Pencil, Phone } from 'lucide-react';
 import { useDmUnreadCount } from '@/components/messages/messenger/use-dm-unread';
 
 // Works whether or not supabaseClient.js exports a `supabase` object.
@@ -694,6 +697,7 @@ function Official({ user, staffRole = '', onSignOut }) {
           </div>
 
           <div className="topbar-right">
+            <AssistantDrawerButton audience="staff" userId={user?.id} displayName={profile?.name || ""} />
             <div className="dropdown-wrap theme-control" ref={themeMenuWrapRef}>
               <button
                 type="button"
@@ -742,44 +746,30 @@ function Official({ user, staffRole = '', onSignOut }) {
               )}
             </div>
             <div className="dropdown-wrap" ref={profileMenuWrapRef}>
-              <button
-                type="button"
-                className="profile-btn"
-                aria-label="Profile menu"
-                aria-haspopup="menu"
-                aria-expanded={profileOpen}
-                onClick={() => {
-                  setProfileOpen((open) => !open);
-                }}
-              >
-                <span className="avatar">
-                  {profile.picture ? <img src={profile.picture} alt="" /> : renderIcon('residents', 20)}
-                </span>
-                <span className="profile-text">
-                  <strong>{profile.name}</strong>
-                  <small>{user ? 'Personal profile' : 'Shared profile'}</small>
-                </span>
-                {renderIcon('chevron', 16)}
-              </button>
-
-              {profileOpen && (
-                <div className="dropdown profile-dropdown">
-                  <button type="button" className="dropdown-row" onClick={openProfileEditor}>
-                    {renderIcon('settings', 16)} Edit profile
-                  </button>
-                  <button type="button" className="dropdown-row" onClick={openContactsEditor}>
-                    {renderIcon('phone', 16)} Edit shared contacts
-                  </button>
-                  {onSignOut && (
-                    <button type="button" className="dropdown-row" onClick={() => {
-                      setProfileOpen(false);
-                      onSignOut().catch((error) => setProfileError(`Unable to sign out: ${error.message || 'Try again.'}`));
-                    }}>
-                      {renderIcon('x', 16)} Sign out
-                    </button>
-                  )}
-                </div>
-              )}
+              {/* Shared profile menu (same card as the Admin and Resident portals). */}
+              <ProfileMenu
+                name={profile.name}
+                email={user?.email || ''}
+                avatarUrl={profile.picture}
+                triggerClassName="profile-btn"
+                trigger={<>
+                  <span className="avatar">
+                    {profile.picture ? <img src={profile.picture} alt="" /> : renderIcon('residents', 20)}
+                  </span>
+                  <span className="profile-text">
+                    <strong>{profile.name}</strong>
+                    <small>{user ? 'Personal profile' : 'Shared profile'}</small>
+                  </span>
+                  {renderIcon('chevron', 16)}
+                </>}
+                open={profileOpen}
+                onOpenChange={setProfileOpen}
+                actions={[
+                  { id: 'edit', label: 'Edit profile', icon: <Pencil size={16} aria-hidden="true" />, onSelect: openProfileEditor },
+                  { id: 'contacts', label: 'Edit shared contacts', icon: <Phone size={16} aria-hidden="true" />, onSelect: openContactsEditor },
+                ]}
+                onSignOut={onSignOut}
+              />
             </div>
           </div>
         </header>

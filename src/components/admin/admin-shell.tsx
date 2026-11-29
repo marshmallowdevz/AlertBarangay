@@ -6,7 +6,7 @@ import { AdminSidebar } from "@/components/admin/sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { AccessNotice } from "@/components/ui/access-notice";
 
-export function AdminShell({ email, fullName, avatarUrl, children }: { email: string; fullName: string; avatarUrl: string; children: ReactNode }) {
+export function AdminShell({ userId, email, fullName, avatarUrl, children }: { userId: string; email: string; fullName: string; avatarUrl: string; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
@@ -27,6 +27,6 @@ export function AdminShell({ email, fullName, avatarUrl, children }: { email: st
     <AdminSidebar email={email} fullName={fullName} avatarUrl={avatarUrl} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
     {!collapsed && <button type="button" className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
     <Suspense fallback={null}><AccessNotice /></Suspense>
-    <main ref={mainRef} className="main-content"><AdminTopbar email={email} initialName={fullName} initialAvatarUrl={avatarUrl} />{children}</main>
+    <main ref={mainRef} className="main-content"><AdminTopbar userId={userId} email={email} initialName={fullName} initialAvatarUrl={avatarUrl} />{children}</main>
   </div>;
 }

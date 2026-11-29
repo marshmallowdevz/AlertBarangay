@@ -255,3 +255,6 @@
   font-weight:700;
 }
 .ab-login .login-lang .language-check{color:#f1d0d9}
+
+/* Login landing: APK download sits under Sign up / Sign in. */
+.ab-login .welcome-apk { margin-top: 2px; color: inherit; }

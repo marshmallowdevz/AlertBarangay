@@ -466,11 +466,6 @@ label.toggle { flex-direction: row; align-items: center; gap: 10px; font-weight:
 label.toggle input { width: 18px; height: 18px; accent-color: var(--maroon); }
 
 /* ---------- Toast / footer / logout ---------- */
-.toast {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60;
-  background: var(--maroon); color: #fff; padding: 12px 22px; border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); font-size: 0.9rem;
-}
 .footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 12px 0 8px; }
 
 .logout-screen {
@@ -607,7 +602,6 @@ td.row-actions > * { margin-right: 12px; }
 :root[data-theme="dark"] .badge { color: #251e0e; }
 :root[data-theme="dark"] .available { color: var(--warning-ink); }
 :root[data-theme="dark"] .resident-avatar { background: var(--surface-highlight); color: var(--warning-ink); }
-:root[data-theme="dark"] .toast { background: #7a2039; color: #fff; }
 :root[data-theme="dark"] .severity-high { background: var(--surface-rose); color: var(--danger-ink); }
 :root[data-theme="dark"] .auth-shell { background: var(--cream); }
 

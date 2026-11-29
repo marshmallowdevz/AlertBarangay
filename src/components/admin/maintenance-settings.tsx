@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage, fetchJson } from "@/lib/fetch-json";
-import { ArrowLeft, CheckCircle2, CircleAlert, Clock3, LoaderCircle, Save, ShieldCheck, Wrench } from "lucide-react";
+import { ArrowLeft, CircleAlert, Clock3, LoaderCircle, Save, ShieldCheck, Wrench } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
+import { toast } from "@/lib/ui/toast";
 import { useModalDismiss } from "@/lib/hooks/use-dismiss";
 
 type Settings = { maintenance_mode: boolean; maintenance_message: string; updated_at: string; updated_by: string | null };
@@ -19,7 +20,6 @@ export function MaintenanceSettings() {
   const [savingMessage, setSavingMessage] = useState(false);
   const [confirmEnable, setConfirmEnable] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const closeConfirm = useCallback(() => setConfirmEnable(false), []);
   const confirmBackdrop = useModalDismiss(confirmEnable, closeConfirm, { busy: savingMode });
 
@@ -38,11 +38,6 @@ export function MaintenanceSettings() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   async function saveMode(enabled: boolean) {
     setSavingMode(true); setError(""); setConfirmEnable(false);
@@ -50,7 +45,7 @@ export function MaintenanceSettings() {
       const response = await fetch("/api/admin/settings/maintenance", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ maintenance_mode: enabled }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to update maintenance mode.");
-      setSettings(result); setMessage(result.maintenance_message); setToast(enabled ? "Maintenance mode is now active." : "Your site is live again.");
+      setSettings(result); setMessage(result.maintenance_message); toast.success(enabled ? "Maintenance mode is now active." : "Your site is live again.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update maintenance mode."); }
     finally { setSavingMode(false); }
   }
@@ -61,7 +56,7 @@ export function MaintenanceSettings() {
       const response = await fetch("/api/admin/settings/maintenance", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ maintenance_message: message }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save the maintenance message.");
-      setSettings(result); setMessage(result.maintenance_message); setToast("Maintenance message saved.");
+      setSettings(result); setMessage(result.maintenance_message); toast.success("Maintenance message saved.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save the maintenance message."); }
     finally { setSavingMessage(false); }
   }
@@ -71,7 +66,6 @@ export function MaintenanceSettings() {
     <div className="topline"><div className="breadcrumb"><Link href="/admin/settings">Settings</Link><span className="crumb-dot">/</span><strong>Maintenance mode</strong></div></div>
     <div className="page-heading maintenance-page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Maintenance mode</h1><p className="subtitle">Temporarily pause resident and official access while keeping admin controls available.</p></div></div>
     <Link href="/admin/settings" className="maintenance-back-link"><ArrowLeft size={15} />Back to Settings</Link>
-    {toast && <div className="toast maintenance-toast" role="status"><CheckCircle2 size={16} />{toast}</div>}
     {error && <div className="inline-error maintenance-error" role="alert"><CircleAlert size={15} />{error}<button type="button" onClick={() => void load()}>Try again</button></div>}
     {loading ? <div className="loading-state maintenance-loading"><div className="skeleton" /></div> : <section className="maintenance-card" aria-labelledby="maintenance-control-heading">
       <div className="maintenance-card-header"><span className="maintenance-icon-badge"><Wrench size={20} /></span><div><div className="eyebrow">SITE AVAILABILITY</div><h2 id="maintenance-control-heading">Maintenance controls</h2><p>Choose whether residents and officials can access the site.</p></div></div>

@@ -24,9 +24,12 @@ Routing always uses the account's real role in `public.profiles.role`. The Resid
    NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
    SUPABASE_SECRET_KEY=sb_secret_xxx
-   # Optional: AI answers for the resident assistant (free key from aistudio.google.com).
-   # Without it the assistant answers from built-in English/Filipino/Cebuano help.
-   GEMINI_API_KEY=AIza...
+   # Optional: AI answers for AlertBarangay AI. Set ONE of these (Groq is used if both are set):
+   # GROQ_API_KEY: free tier, no credit card (console.groq.com). Optional GROQ_MODEL.
+   # GEMINI_API_KEY: aistudio.google.com; Flash models are free only in a project without billing.
+   # Without it the assistant answers from built-in help and live data summaries.
+   # GEMINI_MODEL=gemini-2.5-flash   (optional override)
+   GROQ_API_KEY=gsk_...
    ```
 
    The secret key (Supabase > Project Settings > API Keys) is used only by server code in `src/lib/supabase/admin.ts`. Never give it a `NEXT_PUBLIC_` prefix and never commit `.env.local` (it is git-ignored).
@@ -68,6 +71,9 @@ Routing always uses the account's real role in `public.profiles.role`. The Resid
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm test` | Unit tests (Vitest) |
 | `npm run check` | All of the above; run it before pushing |
+| `npm run cap:sync` | Update the Android project (`android/`) from `capacitor.config.ts` |
+| `npm run cap:open` | Open the Android project in Android Studio |
+| `npm run apk:build` | Build the debug APK and copy it to `public/downloads/AlertBarangay.apk` |
 
 ## Security model
 
@@ -107,4 +113,4 @@ The root Next.js App Router app is the source of truth for resident sign-in and 
 
 ## Android app
 
-The Android project under `src/app/resident-app/android` is retained as Capacitor material. The root Next.js app remains the active resident experience.
+The Android app is a Capacitor shell in `android/` that opens the deployed site (set `NEXT_PUBLIC_APP_URL`). Build steps, the download button and troubleshooting are in [docs/android-apk.md](docs/android-apk.md). The older project under `src/app/resident-app/android` is superseded by `android/` and kept only for reference.

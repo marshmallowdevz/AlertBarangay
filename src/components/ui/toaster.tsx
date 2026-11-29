@@ -10,7 +10,7 @@ export function Toaster() {
   return <div className="app-toaster" aria-live="polite" aria-relevant="additions">
     {toasts.map((item) => {
       const Icon = icons[item.kind];
-      return <div key={item.id} className={`app-toast ${item.kind}`} role={item.kind === "error" ? "alert" : "status"}>
+      return <div key={item.id} className={`app-toast ${item.kind}${item.leaving ? " leaving" : ""}`} role={item.kind === "error" ? "alert" : "status"}>
         <Icon size={16} aria-hidden="true" />
         <span>{item.message}</span>
         <button type="button" aria-label="Dismiss notification" onClick={() => dismissToast(item.id)}><X size={14} /></button>

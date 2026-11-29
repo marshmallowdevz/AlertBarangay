@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState, useEffect, useRef, Fragment } from "react";
+import { lazy, Suspense, useState, useEffect, useRef, useCallback, Fragment } from "react";
 import {
-  Home, FileText, Bell, Phone, CircleUserRound, Clapperboard, MessageCircle,
+  Home, FileText, Phone, CircleUserRound, Clapperboard, MessageCircle,
   Flame, Waves, Car, Zap, Trash2, MapPin, Droplets, HeartPulse, ClipboardList, Clock,
-  CheckCircle2, ChevronDown, LogOut, User, Shield, Copy,
+  CheckCircle2, ChevronDown, User, Shield, Copy, Smartphone,
   LockKeyhole, Info, Sun, CircleHelp, ImagePlus, Languages,
   Play, Pause, Volume2, VolumeX,
   // Renamed so the icon doesn't shadow JavaScript's built-in Map (used by `new Map()` below).
@@ -11,7 +11,13 @@ import {
 import { supabase, isConfigured, configError } from "./supabaseClient";
 import "./App.css";
 import { Messenger } from "@/components/messages/messenger/messenger";
-import NotificationsCard from "./NotificationsCard";
+import NotificationsPopover from "./NotificationsPopover";
+import LogoutConfirm from "./LogoutConfirm";
+import { ProfileMenu } from "@/components/ui/profile-menu";
+import { NATIVE_BACK_EVENT } from "@/components/native/native-back-button";
+import { ApkBanner, ApkInstallDialog, apkLabel, useApkOffer } from "@/components/ui/apk-download";
+import { AssistantLauncher } from "@/components/assistant/assistant-chat";
+import { BARANGAY_HOTLINE, HOTLINES } from "@/lib/hotlines";
 import { useDmUnreadCount } from "@/components/messages/messenger/use-dm-unread";
 import "./landing.css";
 import { ReportMedia } from "./MediaPicker";
@@ -20,8 +26,8 @@ import MediaSourceChooser from "./MediaSourceChooser";
 
 const ReelsMapView = lazy(() => import("./ReelsMapView"));
 
-const HOTLINE = "0918-921-0000";
-const HOTLINE_TEL = "tel:+639189210000";
+const HOTLINE = BARANGAY_HOTLINE.number;
+const HOTLINE_TEL = BARANGAY_HOTLINE.tel;
 
 const EMERGENCY_TYPES = [
   { key: "Fire", incidentType: "fire", icon: Flame, color: "#c0392b" },
@@ -48,16 +54,8 @@ const SAFETY_TIPS = [
   { title: "Earthquake", tip: "Drop, cover, and hold on. Move to an open area after shaking stops." },
 ];
 
-const CONTACTS = [
-  { name: "Philippine Red Cross Cebu", number: "0915-583-9829", tel: "tel:+639155839829" },
-  { name: "Fire Station (Labangon)", number: "(032) 261-0911", tel: "tel:+63322610911" },
-  { name: "Police Station (Labangon)", number: "0998 598 6292", tel: "tel:+639985986292" },
-  { name: "Rescue Unit", number: HOTLINE, tel: HOTLINE_TEL },
-  { name: "Cebu City Hall", number: "(032) 411-0100", tel: "tel:+63324110100" },
-  { name: "Visayan Electric", number: "(032) 230-8326", tel: "tel:+63322308326" },
-  { name: "CCDRRMO Mambaling", number: "(032) 262-1424", tel: "tel:+63322621424" },
-  { name: "MCWD", number: "(032) 254-8434", tel: "tel:+63322548434" },
-];
+// Shared with the AI assistant (src/lib/hotlines.ts) so both list the same numbers.
+const CONTACTS = HOTLINES;
 
 const PAGES = [
   { key: "dashboard", label: "Home", icon: Home },
@@ -101,7 +99,10 @@ const FILIPINO = {
   "View all": "Tingnan lahat", "Announcements": "Mga Anunsyo", "unread": "hindi pa nababasa", "items": "item",
   "Loading announcements…": "Nilo-load ang mga anunsyo…", "No announcements from the barangay yet.": "Wala pang anunsyo mula sa barangay.",
   "Announcements couldn't be loaded. Check your connection and try again.": "Hindi ma-load ang mga anunsyo. Suriin ang iyong koneksyon at subukang muli.",
-  "Barangay announcement": "Anunsyo ng barangay", "Name": "Pangalan", "Choose profile picture": "Pumili ng larawan sa profile",
+  "Sign out": "Mag-sign out", "Sign out of your account?": "Mag-sign out sa iyong account?", "Signing out…": "Nagsa-sign out…", "Couldn't sign out. Try again?": "Hindi maka-sign out. Subukang muli?", "Open profile menu": "Buksan ang menu ng profile",
+  "Open AlertBarangay AI": "Buksan ang AlertBarangay AI", "Barangay announcement": "Anunsyo ng barangay", "Clear all": "I-clear lahat", "Filter notifications": "I-filter ang mga abiso",
+  "All": "Lahat", "Unread": "Hindi pa nababasa", "Report update": "Update sa ulat", "Dismiss": "Alisin",
+  "No unread notifications": "Walang hindi pa nababasang abiso", "No new notifications": "Walang bagong abiso","Name": "Pangalan", "Choose profile picture": "Pumili ng larawan sa profile",
   "Save name": "I-save ang pangalan", "Upload picture": "I-upload ang larawan", "Uploading…": "Ina-upload…", "Password & Security": "Password at Seguridad",
   "New password": "Bagong password", "Confirm new password": "Kumpirmahin ang bagong password", "Update password": "I-update ang password",
   "Language": "Wika", "English": "Ingles", "Filipino": "Filipino", "Choose your language.": "Piliin ang iyong wika.",
@@ -148,6 +149,7 @@ const toNotification = (row) => ({
   type: row.event_type,
   title: row.title,
   body: row.body,
+  incidentId: row.incident_id ?? null,
   createdAt: row.created_at,
   time: fmtDate(row.created_at),
   read: Boolean(row.read),
@@ -574,6 +576,10 @@ export default function App() {
     catch { return "en"; }
   });
   const [profileOpen, setProfileOpen] = useState(false);
+  // "Download Android App (.apk)" (profile menu); hidden inside the app and on iPhone.
+  const apkOffer = useApkOffer();
+  const [apkOpen, setApkOpen] = useState(false);
+  const closeApk = useCallback(() => setApkOpen(false), []);
   const [toast, setToast] = useState("");
   const [reelItems, setReelItems] = useState([]);
   const [reelsLoading, setReelsLoading] = useState(false);
@@ -581,10 +587,8 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
   // null until the first load finishes, so the list can tell "loading" apart from "none posted".
   const [announcementsStatus, setAnnouncementsStatus] = useState(null);
-  // Home's Notifications & Announcements card: collapsed by default; the bell opens it and
-  // bumps scrollRequest to bring it into view.
+  // Top-bar bell's notifications popover.
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifScrollRequest, setNotifScrollRequest] = useState(0);
   const [postCaption, setPostCaption] = useState("");
   const [postFile, setPostFile] = useState(null);
   const [posting, setPosting] = useState(false);
@@ -601,6 +605,24 @@ export default function App() {
   const reelLoadRequestRef = useRef(0);
   const reportLoadRequestRef = useRef(0);
   useClickOutside(profileRef, () => setProfileOpen(false));
+  // Escape closes the profile menu (which also resets a pending log-out confirmation).
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      setProfileOpen(false);
+      profileRef.current?.querySelector(".profile-btn")?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [profileOpen]);
+
+  // Used by the inline log-out confirmations; throws so they can show an error and re-enable.
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    setProfileOpen(false);
+  };
 
   // Nothing loads until the account is confirmed to be a resident.
   const userId = verifiedUserId && verifiedUserId === session?.user?.id ? verifiedUserId : undefined;
@@ -834,15 +856,14 @@ export default function App() {
   const myReports = reports.filter((r) => r.mine);
   const inProgress = myReports.filter((r) => r.status === "In Progress").length;
   const resolved = myReports.filter((r) => r.status === "Resolved").length;
-  const unread = notifications.filter((n) => !n.read).length;
 
   // `profileSection` opens Profile with that section expanded (e.g. "manage" from Edit profile).
   // Every navigation bumps the request, so a plain visit to Profile starts collapsed again.
   // Published announcements from admins and officials (the `announcements` table; RLS only
   // returns published rows to residents). Reloaded each time Notifications is opened, and live
   // when realtime is enabled for the table.
-  // Reload announcements whenever the card is opened on Home (realtime covers the rest).
-  const viewingNotifications = page === "dashboard" && notifOpen;
+  // Reload announcements whenever the bell popover is opened (realtime covers the rest).
+  const viewingNotifications = notifOpen;
   useEffect(() => {
     if (!userId) return undefined;
     let active = true;
@@ -911,6 +932,17 @@ export default function App() {
     setMapOpen(false);
     setMapLaunchOptions({ openReport: false, type: "" });
   };
+
+  // Android app Back button: close the live map, else return to Home from any other tab.
+  // (Dialogs and menus are closed before this runs; on Home, Back leaves the app.)
+  useEffect(() => {
+    const onNativeBack = (event) => {
+      if (mapOpen) { event.preventDefault(); closeIncidentMap(); }
+      else if (page !== "dashboard") { event.preventDefault(); goTo("dashboard"); }
+    };
+    window.addEventListener(NATIVE_BACK_EVENT, onNativeBack);
+    return () => window.removeEventListener(NATIVE_BACK_EVENT, onNativeBack);
+  });
 
   const handleIncidentSubmitted = async () => {
     await Promise.all([
@@ -1091,65 +1123,58 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
-            <button
-              className={`bell-btn ${page === "dashboard" && notifOpen ? "active" : ""}`}
-              type="button"
-              aria-controls="resident-notifications"
-              aria-expanded={page === "dashboard" && notifOpen}
-              onClick={() => {
-                // Opens Home's Notifications & Announcements card and scrolls it into view.
-                if (page !== "dashboard") goTo("dashboard");
-                setNotifOpen(true);
-                setNotifScrollRequest((value) => value + 1);
+            <NotificationsPopover
+              open={notifOpen}
+              onOpenChange={(next) => {
+                setNotifOpen(next);
+                if (next) setProfileOpen(false);
               }}
-              aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-              title="Notifications"
-            >
-              <Bell size={21} />
-              {unread > 0 && <i className="bell-dot" />}
-            </button>
+              userId={userId}
+              t={(text) => tr(text, language)}
+              language={language}
+              announcements={announcements}
+              announcementsStatus={announcementsStatus}
+              notifications={notifications}
+              onMarkRead={markRead}
+              onMarkAllRead={markAllRead}
+              onOpenReport={(incidentId) => {
+                if (!myReports.some((report) => report.id === incidentId)) return false;
+                goTo("reports", { focusReport: incidentId });
+                return true;
+              }}
+            />
             <div className="dropdown-wrap" ref={profileRef}>
-              <button
-                type="button"
-                className="profile-btn"
-                aria-haspopup="menu"
-                aria-expanded={profileOpen}
-                onClick={() => setProfileOpen((o) => !o)}
-              >
-                <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <User size={20} />}</span>
-                <span className="profile-text">
-                  <strong>{user.name}</strong>
-                  <small>{tr(user.role, language)}</small>
-                </span>
-                <ChevronDown size={16} />
-              </button>
-              {profileOpen && (
-                <div className="dropdown profile-dropdown" role="menu">
-                  {/* Opens Profile with the Manage Profile section expanded (name, picture, account email). */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dropdown-row"
-                    onClick={() => goTo("profile", { profileSection: "manage" })}
-                  >
-                    <UserPen size={16} /> {tr("Edit profile", language)}
-                  </button>
-                  <div className="dropdown-divider" role="separator" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dropdown-row danger"
-                    onClick={() => {
-                      if (window.confirm("Are you sure you want to log out?")) {
-                        setProfileOpen(false);
-                        supabase.auth.signOut();
-                      }
-                    }}
-                  >
-                    <LogOut size={16} /> {tr("Log out", language)}
-                  </button>
-                </div>
-              )}
+              {/* Shared profile menu (same card as the Admin and Official portals). */}
+              <ProfileMenu
+                name={user.name}
+                email={userEmail}
+                avatarUrl={user.avatarUrl}
+                triggerClassName="profile-btn"
+                trigger={<>
+                  <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <User size={20} />}</span>
+                  <span className="profile-text">
+                    <strong>{user.name}</strong>
+                    <small>{tr(user.role, language)}</small>
+                  </span>
+                  <ChevronDown size={16} />
+                </>}
+                open={profileOpen}
+                onOpenChange={setProfileOpen}
+                actions={[
+                  // Opens Profile with the Manage Profile section expanded (name, picture, account email).
+                  { id: "edit", label: tr("Edit profile", language), icon: <UserPen size={16} aria-hidden="true" />, onSelect: () => goTo("profile", { profileSection: "manage" }) },
+                  ...(apkOffer.show ? [{ id: "apk", label: apkLabel(language), icon: <Smartphone size={16} aria-hidden="true" />, onSelect: () => setApkOpen(true) }] : []),
+                ]}
+                onSignOut={signOut}
+                labels={{
+                  signOut: tr("Sign out", language),
+                  question: tr("Sign out of your account?", language),
+                  cancel: tr("Cancel", language),
+                  signingOut: tr("Signing out…", language),
+                  failed: tr("Couldn't sign out. Try again?", language),
+                  openMenu: tr("Open profile menu", language),
+                }}
+              />
             </div>
           </div>
         </header>
@@ -1157,19 +1182,7 @@ export default function App() {
         <main className={`content ${page === "reels" ? "reels-content" : ""}`}>
           {page === "dashboard" && (
             <>
-            <NotificationsCard
-              open={notifOpen}
-              onToggle={() => setNotifOpen((open) => !open)}
-              scrollRequest={notifScrollRequest}
-              t={(text) => tr(text, language)}
-              fmtDate={fmtDate}
-              announcements={announcements}
-              announcementsStatus={announcementsStatus}
-              notifications={notifications}
-              unread={unread}
-              onMarkRead={markRead}
-              onMarkAllRead={markAllRead}
-            />
+            <ApkBanner lang={language} />
             <DashboardPage
               myCount={myReports.length}
               inProgress={inProgress}
@@ -1354,7 +1367,7 @@ export default function App() {
           )}
 
           {page === "profile" && (
-            <SettingsPage key={profileRequest.id} initialSection={profileRequest.section} user={user} email={userEmail} language={language} onLanguageChange={setLanguage} onSave={(name) => saveSettings(name)} onAvatarUpload={saveAvatar} onPasswordChange={changePassword} themePreference={themePreference} onThemeChange={setThemePreference} />
+            <SettingsPage key={profileRequest.id} initialSection={profileRequest.section} user={user} email={userEmail} language={language} onLanguageChange={setLanguage} onSave={(name) => saveSettings(name)} onAvatarUpload={saveAvatar} onPasswordChange={changePassword} onLogout={signOut} themePreference={themePreference} onThemeChange={setThemePreference} />
           )}
 
           <footer className="footer">© 2026 AlertBarangay. All rights reserved.</footer>
@@ -1362,6 +1375,16 @@ export default function App() {
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
+      <ApkInstallDialog open={apkOpen} onClose={closeApk} lang={language} />
+      {/* AlertBarangay AI: floating launcher above the bottom nav (hidden where it would cover chat inputs or the map). */}
+      <AssistantLauncher
+        hidden={mapOpen || page === "reels" || page === "messages"}
+        audience="resident"
+        userId={userId}
+        displayName={user.name}
+        language={language}
+        label={tr("Open AlertBarangay AI", language)}
+      />
       {mapOpen && (
         <Suspense fallback={<div className="auth-loading" role="status">Loading incident map…</div>}>
           <ReelsMapView
@@ -1564,7 +1587,7 @@ function ReportTable({ rows, onCancel, onMessage, focusId = null, empty, languag
 
 /* ---------- Settings ---------- */
 
-function SettingsPage({ initialSection = "", user, email, language, onLanguageChange, onSave, onAvatarUpload, onPasswordChange, themePreference, onThemeChange }) {
+function SettingsPage({ initialSection = "", user, email, language, onLanguageChange, onSave, onAvatarUpload, onPasswordChange, onLogout, themePreference, onThemeChange }) {
   const [name, setName] = useState(user.name);
   const [section, setSection] = useState(initialSection);
   const manageFormRef = useRef(null);
@@ -1589,10 +1612,17 @@ function SettingsPage({ initialSection = "", user, email, language, onLanguageCh
       <h2 className="profile-page-title">{tr("Profile", language)}</h2>
       <div className="profile-identity card">
         <span className="profile-photo">{user.avatarUrl ? <img src={user.avatarUrl} alt={`${user.name}'s profile`} /> : <User size={32} />}</span>
-        <div><strong>{user.name}</strong><p>{email}</p></div>
+        <div className="profile-identity-text">
+          <strong>{user.name}</strong>
+          <p>{email}</p>
+          <span className="profile-role-chip"><Shield size={12} aria-hidden="true" /> {tr(user.role || "Resident", language)}</span>
+        </div>
+        <button type="button" className="profile-edit-btn" onClick={() => setSection("manage")} aria-label={tr("Edit profile", language)} title={tr("Edit profile", language)}>
+          <UserPen size={17} />
+        </button>
       </div>
       <ProfileGroup title={tr("Account", language)}>
-        <ProfileRow icon={User} label={tr("Manage Profile", language)} active={section === "manage"} onClick={() => setSection(section === "manage" ? "" : "manage")} />
+        <ProfileRow icon={User} tone="rose" label={tr("Manage Profile", language)} active={section === "manage"} onClick={() => setSection(section === "manage" ? "" : "manage")} />
         {section === "manage" && <form ref={manageFormRef} className="profile-detail manage-profile-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()); }}>
           <label>{tr("Name", language)}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
           <div className="photo-upload"><ImagePlus size={18} /> <span>{tr("Choose profile picture", language)}</span>
@@ -1601,28 +1631,40 @@ function SettingsPage({ initialSection = "", user, email, language, onLanguageCh
           </div>
           <div className="profile-form-actions"><button className="btn btn-outline" type="submit">{tr("Save name", language)}</button><button className="btn btn-maroon" type="button" disabled={!avatarFile || avatarBusy} onClick={async () => { setAvatarBusy(true); const ok = await onAvatarUpload(avatarFile); if (ok) setAvatarFile(null); setAvatarBusy(false); }}>{avatarBusy ? tr("Uploading…", language) : tr("Upload picture", language)}</button></div>
         </form>}
-        <ProfileRow icon={LockKeyhole} label={tr("Password & Security", language)} active={section === "security"} onClick={() => setSection(section === "security" ? "" : "security")} />
+        <ProfileRow icon={LockKeyhole} tone="amber" label={tr("Password & Security", language)} active={section === "security"} onClick={() => setSection(section === "security" ? "" : "security")} />
         {section === "security" && <form className="profile-detail" onSubmit={async (e) => { e.preventDefault(); setPasswordError(""); if (password.length < 6) { setPasswordError("Use at least 6 characters."); return; } if (password !== confirmPassword) { setPasswordError("Passwords do not match."); return; } if (await onPasswordChange(password)) { setPassword(""); setConfirmPassword(""); } }}>
           <label>{tr("New password", language)}<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
           <label>{tr("Confirm new password", language)}<input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
           {passwordError && <p className="form-error">{passwordError}</p>}
           <button type="submit" className="btn btn-maroon">{tr("Update password", language)}</button>
         </form>}
-        <ProfileRow icon={Languages} label={tr("Language", language)} detail={language === "fil" ? "Filipino" : "English"} active={section === "language"} onClick={() => setSection(section === "language" ? "" : "language")} />
+        <ProfileRow icon={Languages} tone="blue" label={tr("Language", language)} detail={language === "fil" ? "Filipino" : "English"} active={section === "language"} onClick={() => setSection(section === "language" ? "" : "language")} />
         {section === "language" && <div className="profile-detail language-options"><p className="theme-description">{tr("Choose your language.", language)}</p><div className="theme-options" role="group" aria-label={tr("Language", language)}>{[["en", "English"], ["fil", "Filipino"]].map(([value, label]) => <button key={value} type="button" className={`theme-option ${language === value ? "selected" : ""}`} aria-pressed={language === value} onClick={() => onLanguageChange(value)}>{label}</button>)}</div></div>}
       </ProfileGroup>
 
       <ProfileGroup title={tr("Preferences", language)}>
-        <ProfileRow icon={Sun} label={tr("Theme", language)} detail={tr(themePreference === "system" ? "System" : themePreference === "dark" ? "Dark" : "Light", language)} active={section === "theme"} onClick={() => setSection(section === "theme" ? "" : "theme")} />
+        <ProfileRow icon={Sun} tone="violet" label={tr("Theme", language)} detail={tr(themePreference === "system" ? "System" : themePreference === "dark" ? "Dark" : "Light", language)} active={section === "theme"} onClick={() => setSection(section === "theme" ? "" : "theme")} />
         {section === "theme" && <div className="profile-detail"><p className="theme-description">{tr("Choose how AlertBarangay looks on this device.", language)}</p><div className="theme-options" role="group" aria-label={tr("Theme", language)}>{[["light", "Light"], ["dark", "Dark"], ["system", "System auto"]].map(([value, label]) => <button key={value} type="button" className={`theme-option ${themePreference === value ? "selected" : ""}`} aria-pressed={themePreference === value} onClick={() => onThemeChange(value)}>{tr(label, language)}</button>)}</div></div>}
       </ProfileGroup>
 
       <ProfileGroup title={tr("Support", language)}>
-        <ProfileRow icon={Info} label={tr("About AlertBarangay", language)} active={section === "about"} onClick={() => setSection(section === "about" ? "" : "about")} />
-        {section === "about" && <p className="profile-detail">AlertBarangay is a community-centered platform built to bring residents and local authorities closer together when it matters most. Residents can instantly report emergencies such as fires, accidents, medical incidents, floods, and crimes, and their reports go directly to barangay officials so help can be coordinated quickly and efficiently. After submitting a report, you can follow its status in real time, from the moment it is received until it has been acted on, so you are always informed and the process stays open and accountable. You can also attach photos and videos to your reports and share them with the community, helping officials understand the situation better and keeping neighbors aware of what is happening around them. Designed to be simple and easy to use for everyone, whether you are a student, a parent, a senior citizen, or a barangay official, AlertBarangay aims to strengthen communication, speed up response times, and build a safer, more connected community for all.</p>}
-        <ProfileRow icon={CircleHelp} label={tr("Help Center", language)} active={section === "help"} onClick={() => setSection(section === "help" ? "" : "help")} />
-        {section === "help" && <p className="profile-detail">{language === "fil" ? <>Para sa agarang emergency, tumawag sa <a href={HOTLINE_TEL}>{HOTLINE}</a>. Maaari kang magsumite ng ulat mula sa Tahanan at tingnan ang status nito sa Mga Abiso.</> : <>For urgent emergencies, call <a href={HOTLINE_TEL}>{HOTLINE}</a>. You can submit a report from Home and check its status in Notifications.</>}</p>}
+        <ProfileRow icon={Info} tone="teal" label={tr("About AlertBarangay", language)} active={section === "about"} onClick={() => setSection(section === "about" ? "" : "about")} />
+        {section === "about" && <div className="profile-detail profile-prose">
+          <p>AlertBarangay is a community-centered platform built to bring residents and local authorities closer together when it matters most. Residents can instantly report emergencies such as fires, accidents, medical incidents, floods, and crimes, and their reports go directly to barangay officials so help can be coordinated quickly and efficiently.</p>
+          <p>After submitting a report, you can follow its status in real time, from the moment it is received until it has been acted on, so you are always informed and the process stays open and accountable. You can also attach photos and videos to your reports and share them with the community, helping officials understand the situation better and keeping neighbors aware of what is happening around them.</p>
+          <p>Designed to be simple and easy to use for everyone, whether you are a student, a parent, a senior citizen, or a barangay official, AlertBarangay aims to strengthen communication, speed up response times, and build a safer, more connected community for all.</p>
+        </div>}
+        <ProfileRow icon={CircleHelp} tone="green" label={tr("Help Center", language)} active={section === "help"} onClick={() => setSection(section === "help" ? "" : "help")} />
+        {section === "help" && <div className="profile-detail profile-prose">
+          <p>{language === "fil" ? "Para sa agarang emergency, tumawag sa hotline. Maaari kang magsumite ng ulat mula sa Tahanan at tingnan ang status nito sa Mga Abiso." : "For urgent emergencies, call the hotline. You can submit a report from Home and check its status in Notifications."}</p>
+          <a className="profile-hotline" href={HOTLINE_TEL}><Phone size={16} aria-hidden="true" /> {HOTLINE}</a>
+        </div>}
       </ProfileGroup>
+
+      <div className="profile-group-card profile-logout-card">
+        <LogoutConfirm variant="row" onConfirm={onLogout} t={(text) => tr(text, language)} />
+      </div>
+      <p className="profile-version">AlertBarangay · v1.1.0</p>
     </section>
   );
 }
@@ -1631,8 +1673,15 @@ function ProfileGroup({ title, children }) {
   return <section className="profile-group"><h3>{title}</h3><div className="profile-group-card">{children}</div></section>;
 }
 
-function ProfileRow({ icon: Icon, label, detail, active, onClick }) {
-  return <button type="button" className={`profile-row ${active ? "active" : ""}`} onClick={onClick}><Icon size={20} /><span>{label}</span>{detail && <small>{detail}</small>}<ChevronDown size={16} /></button>;
+function ProfileRow({ icon: Icon, tone = "rose", label, detail, active, onClick }) {
+  return (
+    <button type="button" className={`profile-row tone-${tone} ${active ? "active" : ""}`} aria-expanded={active} onClick={onClick}>
+      <span className="profile-row-icon" aria-hidden="true"><Icon size={18} /></span>
+      <span>{label}</span>
+      {detail && <small>{detail}</small>}
+      <ChevronDown className="profile-row-chevron" size={16} aria-hidden="true" />
+    </button>
+  );
 }
 
 /* ---------- Get started / Sign up / Log in ---------- */

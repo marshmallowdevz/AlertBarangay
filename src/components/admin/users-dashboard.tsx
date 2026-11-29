@@ -6,6 +6,7 @@ import { CircleAlert, Edit3, KeyRound, Plus, Search, Trash2, Users, X, Eye, EyeO
 import type { ManagedUser, UserDraft, UserRole } from "@/types/user";
 import { cleanUserMetadataLabel } from "@/lib/admin/user-labels";
 import { LoadingButton } from "@/components/ui/loading-button";
+import { toast } from "@/lib/ui/toast";
 import { useModalDismiss } from "@/lib/hooks/use-dismiss";
 import { defaultUserFilters, userFiltersQuery, type UserFilters, type UserGroup } from "@/lib/admin/user-filters";
 type DialogState = { type: "create" } | { type: "edit"; user: ManagedUser } | { type: "password"; user: ManagedUser } | { type: "delete"; user: ManagedUser } | null;
@@ -47,7 +48,6 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState("");
-  const [toast, setToast] = useState("");
 
   // When the URL filters change (e.g. clicking an Overview card), reset the
   // local filter state during render instead of in an effect.
@@ -99,11 +99,6 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
     const timer = setTimeout(() => { void loadUsers(); }, 220);
     return () => clearTimeout(timer);
   }, [loadUsers]);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(""), 3200);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const visibleCount = users.length;
   const dialogTitle = useMemo(() => {
@@ -155,7 +150,7 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
       if (!response.ok) throw new Error(body.error || "Unable to save this account.");
       setDialog(null); setDraft(emptyDraft); setActiveStatus(true); setShowTemporaryPassword(false);
       await loadUsers();
-      setToast(creating ? "Account created successfully." : "User details updated.");
+      toast.success(creating ? "Account created successfully." : "User details updated.");
     } catch (error) { setDialogError(error instanceof Error ? error.message : "Unable to save this account."); }
     finally { setSaving(false); }
   }
@@ -169,7 +164,7 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to reset password.");
-      setDialog(null); setPassword(""); setConfirmPassword(""); setShowPassword(false); setShowConfirmPassword(false); setToast("Password updated successfully.");
+      setDialog(null); setPassword(""); setConfirmPassword(""); setShowPassword(false); setShowConfirmPassword(false); toast.success("Password updated successfully.");
     } catch (error) { setDialogError(error instanceof Error ? error.message : "Unable to reset password."); }
     finally { setSaving(false); }
   }
@@ -181,7 +176,7 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
       const response = await fetch(`/api/admin/users/${dialog.user.id}`, { method: "DELETE" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to delete account.");
-      setDialog(null); setToast("Account deleted."); void loadUsers();
+      setDialog(null); toast.success("Account deleted."); void loadUsers();
     } catch (error) { setDialogError(error instanceof Error ? error.message : "Unable to delete account."); }
     finally { setSaving(false); }
   }
@@ -221,7 +216,6 @@ export function UsersDashboard({ currentUserId, previewMode = false, initialFilt
       </>}
     </section>
 
-    {toast && <div className="toast" role="status">{toast}</div>}
     {dialog && <div className="modal-backdrop" role="presentation" {...dialogBackdrop}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <header className="modal-head"><div><h2 id="dialog-title">{dialogTitle}</h2><p>{dialog.type === "create" ? "Add a new person to the dashboard." : dialog.type === "edit" ? "Update this user's details and access." : dialog.type === "password" ? `Set a new sign-in password for ${dialog.user.email}.` : "This action permanently removes dashboard access."}</p></div><button className="close-button" aria-label="Close dialog" onClick={closeDialog}><X size={16} /></button></header>
       {(dialog.type === "create" || dialog.type === "edit") && <form onSubmit={saveUser}>

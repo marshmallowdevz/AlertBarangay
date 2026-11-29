@@ -8,6 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { toast } from "@/lib/ui/toast";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useI18n } from "@/lib/i18n/provider";
+import { ApkDownloadButton } from "@/components/ui/apk-download";
 import type { MessageKey } from "@/lib/i18n/messages";
 import "./login.css";
 
@@ -72,7 +73,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, show, onToggl
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [checkingSession, setCheckingSession] = useState(true);
   // Read the #signin / #signup hash on first render. The first paint is the
   // "checking session" placeholder, so this cannot cause a hydration mismatch.
@@ -267,6 +268,7 @@ export default function LoginPage() {
           <div className="welcome-actions">
             <button className="welcome-button mobile-signup-cta" type="button" onClick={() => openAuth("sign-up")}>{t("login.welcome.signUp")}</button>
             <button className="welcome-button" type="button" onClick={() => openAuth("sign-in")}>{t("login.welcome.signIn")}</button>
+            <ApkDownloadButton lang={lang} className="apk-button welcome-apk" />
           </div>
           <CardWaves />
         </section>

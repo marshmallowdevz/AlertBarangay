@@ -3,22 +3,35 @@
 import { useSyncExternalStore } from "react";
 
 export type ToastKind = "success" | "error" | "info";
-export type ToastItem = { id: number; kind: ToastKind; message: string };
+export type ToastItem = { id: number; kind: ToastKind; message: string; leaving?: boolean };
+
+/** How long the fade-out runs before a dismissed toast is removed (matches `.app-toast.leaving`). */
+const EXIT_MS = 180;
 
 let items: ToastItem[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
-export function dismissToast(id: number) {
+function removeToast(id: number) {
   items = items.filter((item) => item.id !== id);
   emit();
 }
 
-function push(kind: ToastKind, message: string, durationMs = kind === "error" ? 7000 : 4500) {
+/** Fades the toast out, then removes it. */
+export function dismissToast(id: number) {
+  const target = items.find((item) => item.id === id);
+  if (!target || target.leaving) return;
+  items = items.map((item) => (item.id === id ? { ...item, leaving: true } : item));
+  emit();
+  if (typeof window === "undefined") removeToast(id);
+  else window.setTimeout(() => removeToast(id), EXIT_MS);
+}
+
+function push(kind: ToastKind, message: string, durationMs = kind === "error" ? 7000 : 3500) {
   // Don't stack the same message twice (e.g. a retry that fails the same way).
   const existing = items.find((item) => item.message === message && item.kind === kind);
-  if (existing) dismissToast(existing.id);
+  if (existing) removeToast(existing.id);
   const id = nextId++;
   items = [...items.slice(-3), { id, kind, message }];
   emit();

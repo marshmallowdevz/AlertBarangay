@@ -12,5 +12,5 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   if (!profile || isUserBanned(user.banned_until) || !isAppRole(profile.role)) redirect("/login?notice=role");
   if (profile.role !== "admin") redirect(getRoleDashboardPath(profile.role) ?? "/login?notice=role");
 
-  return <AdminShell email={user.email ?? ""} fullName={profile?.full_name ?? ""} avatarUrl={profile?.avatar_url ?? ""}>{children}</AdminShell>;
+  return <AdminShell userId={user.id} email={user.email ?? ""} fullName={profile?.full_name ?? ""} avatarUrl={profile?.avatar_url ?? ""}>{children}</AdminShell>;
 }
