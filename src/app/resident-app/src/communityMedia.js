@@ -67,16 +67,51 @@ export function getCommunityPostMediaKind(post) {
     : 'image';
 }
 
-export async function uploadCommunityMedia(supabase, userId, file) {
+/** Checks a picked file before upload. Returns an error message, or "" when the file is fine. */
+export function validateCommunityFile(file) {
+  if (!file) return 'Choose a photo or video first.';
   const contentType = getFileContentType(file);
-  const isImage = imageTypes.has(contentType);
+  if (!imageTypes.has(contentType) && !videoTypes.has(contentType)) {
+    return 'Choose a JPEG, PNG, WebP, or GIF photo, or an MP4, WebM, MOV, or 3GP video.';
+  }
+  if (file.size > MAX_BYTES) return 'Community photos and videos can be up to 40 MB.';
+  if (file.size === 0) return 'This file is empty. Choose another photo or video.';
+  return '';
+}
+
+/** Turns Supabase storage/database errors from posting into a message a resident can act on. */
+export function describeCommunityPostError(error) {
+  const message = String(error?.message || error?.error || '');
+  const code = String(error?.code || error?.statusCode || error?.status || '');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return "You're offline. Check your connection and try again.";
+  }
+  if (/bucket not found/i.test(message) || /column .*media_(path|type).* does not exist|could not find the .*media_(path|type)/i.test(message) || code === '42703' || code === 'PGRST204') {
+    return 'Community posts are not set up on the server yet. Please tell the barangay administrator (community media setup is missing).';
+  }
+  if (/row-level security|violates row-level|permission denied|unauthorized/i.test(message) || code === '42501' || code === '403') {
+    return 'Your account is not allowed to post right now. Only active resident accounts can share community posts.';
+  }
+  if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(message) || code === '413') {
+    return 'This file is too large. Community photos and videos can be up to 40 MB.';
+  }
+  if (/mime type|invalid_mime_type|not supported/i.test(message) || code === '415') {
+    return 'This file type is not supported. Choose a JPEG, PNG, WebP, or GIF photo, or an MP4, WebM, MOV, or 3GP video.';
+  }
+  if (/jwt|session|not authenticated/i.test(message) || code === '401') {
+    return 'Your session has expired. Sign in again, then share your post.';
+  }
+  if (/failed to fetch|network|load failed/i.test(message)) {
+    return "We couldn't reach the server. Check your connection and try again.";
+  }
+  return message ? `Could not share your post: ${message}` : 'Could not share your post. Please try again.';
+}
+
+export async function uploadCommunityMedia(supabase, userId, file) {
+  const invalid = validateCommunityFile(file);
+  if (invalid) throw new Error(invalid);
+  const contentType = getFileContentType(file);
   const isVideo = videoTypes.has(contentType);
-  if (!isImage && !isVideo) {
-    throw new Error('Choose a JPEG, PNG, WebP, or GIF photo, or an MP4, WebM, MOV, or 3GP video.');
-  }
-  if (file.size > MAX_BYTES) {
-    throw new Error('Community photos and videos can be up to 40 MB.');
-  }
 
   const extension = getExtension(file.name);
   const path = `${userId}/${createMediaId()}${extension ? `.${extension}` : ''}`;

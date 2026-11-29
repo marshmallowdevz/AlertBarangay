@@ -6,7 +6,7 @@ import {
   LockKeyhole, Info, Sun, CircleHelp, ImagePlus, Languages,
   Play, Pause, Volume2, VolumeX,
   // Renamed so the icon doesn't shadow JavaScript's built-in Map (used by `new Map()` below).
-  ArrowLeft, Eye, EyeOff, Map as MapIcon, UserPen,
+  ArrowLeft, Eye, EyeOff, Map as MapIcon, UserPen, CircleAlert, LoaderCircle,
 } from "lucide-react";
 import { supabase, isConfigured, configError } from "./supabaseClient";
 import "./App.css";
@@ -21,7 +21,7 @@ import { BARANGAY_HOTLINE, HOTLINES } from "@/lib/hotlines";
 import { useDmUnreadCount } from "@/components/messages/messenger/use-dm-unread";
 import "./landing.css";
 import { ReportMedia } from "./MediaPicker";
-import { getCommunityFileMediaType, getCommunityPostMediaKind, removeCommunityMedia, resolveCommunityPosts, resolveIncidentReports, uploadCommunityMedia } from "./communityMedia";
+import { describeCommunityPostError, getCommunityFileMediaType, getCommunityPostMediaKind, removeCommunityMedia, resolveCommunityPosts, resolveIncidentReports, uploadCommunityMedia, validateCommunityFile } from "./communityMedia";
 import MediaSourceChooser from "./MediaSourceChooser";
 
 const ReelsMapView = lazy(() => import("./ReelsMapView"));
@@ -592,6 +592,7 @@ export default function App() {
   const [postCaption, setPostCaption] = useState("");
   const [postFile, setPostFile] = useState(null);
   const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState("");
   const [reelComposerOpen, setReelComposerOpen] = useState(false);
   // Direct messages: a request opens a thread / pre-attaches a report; focusReportId opens a
   // report's details in My Reports when its card is tapped in a chat.
@@ -1044,9 +1045,14 @@ export default function App() {
     return true;
   };
 
+  // Errors show inside the composer: a toast would sit under the composer's dark overlay.
   const publishReel = async (event) => {
     event.preventDefault();
-    if (!postFile) { setToast("Choose a photo or video first."); return; }
+    if (posting) return;
+    const invalid = validateCommunityFile(postFile);
+    if (invalid) { setPostError(invalid); return; }
+    if (!userId) { setPostError("Your session has expired. Sign in again, then share your post."); return; }
+    setPostError("");
     setPosting(true);
     let mediaPath = "";
     let postSaved = false;
@@ -1077,12 +1083,18 @@ export default function App() {
       setPostCaption(""); setPostFile(null);
       event.target.reset();
       setReelComposerOpen(false);
-      setToast("Your post is live in the community feed.");
+      setToast(language === "fil" ? "Naibahagi na ang post sa mga residente!" : "Post shared with residents!");
     } catch (error) {
-      if (mediaPath && !postSaved) await removeCommunityMedia(supabase, mediaPath);
+      if (mediaPath && !postSaved) await removeCommunityMedia(supabase, mediaPath).catch(() => undefined);
       console.error("Could not publish a community reel.", error);
-      setToast(error.message || "Could not publish. Apply the shared Reels and notifications migration, then try again.");
+      setPostError(describeCommunityPostError(error));
     } finally { setPosting(false); }
+  };
+
+  const closeReelComposer = () => {
+    if (posting) return;
+    setReelComposerOpen(false);
+    setPostError("");
   };
 
   const copyNumber = async (number) => {
@@ -1315,20 +1327,32 @@ export default function App() {
                     <h2>Share a community post</h2>
                     <p className="muted">Choose a photo or video and add a caption.</p>
                   </div>
-                  <button type="button" className="btn btn-outline reels-map-link" onClick={() => setReelComposerOpen(false)}>Close</button>
+                  <button type="button" className="btn btn-outline reels-map-link" onClick={closeReelComposer} disabled={posting}>Close</button>
                 </div>
-                <form onSubmit={publishReel} className="reel-form">
-                  <div className="reel-media-source-field">
-                    <span>{tr("Photo or video", language)}</span>
-                    <MediaSourceChooser
-                      buttonLabel={postFile ? "Choose another file" : "Choose gallery or camera"}
-                      galleryAccept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/3gpp"
-                      onFiles={(files) => setPostFile(files[0] || null)}
-                    />
-                  </div>
-                  <ReelUploadPreview file={postFile} onRemove={() => setPostFile(null)} />
-                  <label>{tr("Caption", language)}<textarea value={postCaption} onChange={(e) => setPostCaption(e.target.value)} rows={2} maxLength={500} placeholder={tr("What's happening in your community?", language)} /></label>
-                  <button className="btn btn-maroon" disabled={posting}>{posting ? (language === "fil" ? "Ina-upload…" : "Uploading…") : tr("Share with residents", language)}</button>
+                <form onSubmit={publishReel} className="reel-form" aria-busy={posting}>
+                  <fieldset className="reel-form-fields" disabled={posting}>
+                    <div className="reel-media-source-field">
+                      <span>{tr("Photo or video", language)}</span>
+                      <MediaSourceChooser
+                        buttonLabel={postFile ? "Choose another file" : "Choose gallery or camera"}
+                        galleryAccept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/3gpp"
+                        onFiles={(files) => {
+                          const file = files[0] || null;
+                          setPostFile(file);
+                          // Say right away if the file can't be posted (type or 40 MB limit).
+                          setPostError(file ? validateCommunityFile(file) : "");
+                        }}
+                      />
+                    </div>
+                    <ReelUploadPreview file={postFile} onRemove={() => { setPostFile(null); setPostError(""); }} />
+                    <label>{tr("Caption", language)}<textarea value={postCaption} onChange={(e) => setPostCaption(e.target.value)} rows={2} maxLength={500} placeholder={tr("What's happening in your community?", language)} /></label>
+                  </fieldset>
+                  {postError && <p className="reel-form-error" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>{postError}</span></p>}
+                  <button type="submit" className="btn btn-maroon reel-share-btn" disabled={posting}>
+                    {posting
+                      ? <><LoaderCircle className="reel-share-spin" size={17} aria-hidden="true" />{language === "fil" ? "Ibinabahagi…" : "Sharing…"}</>
+                      : tr("Share with residents", language)}
+                  </button>
                 </form>
                 <p className="hint">Choose one photo or video up to 40 MB. Live streaming is not supported. For an active emergency, call {HOTLINE} and submit an emergency report.</p>
               </div>
