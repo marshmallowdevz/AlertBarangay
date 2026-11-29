@@ -8,6 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { toast } from "@/lib/ui/toast";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useI18n } from "@/lib/i18n/provider";
+import Link from "next/link";
 import { ApkDownloadButton } from "@/components/ui/apk-download";
 import type { MessageKey } from "@/lib/i18n/messages";
 import "./login.css";
@@ -310,6 +311,8 @@ export default function LoginPage() {
           <span>{mode === "sign-in" ? t("login.prompt.newResident") : resetting ? t("login.prompt.remembered") : t("login.prompt.haveAccount")}</span>
           <button className="mode-toggle" type="button" onClick={toggleMode} disabled={busy}>{mode === "sign-in" ? t("login.toggle.create") : t("login.toggle.signIn")}</button>
         </p>
+        {/* Public support page with the administrator's contact details. */}
+        <Link href="/help" className="help-link">{t("login.needHelp")}</Link>
       </div>
       <CardWaves />
     </section>

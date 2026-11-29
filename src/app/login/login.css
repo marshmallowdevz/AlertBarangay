@@ -258,3 +258,8 @@
 
 /* Login landing: APK download sits under Sign up / Sign in. */
 .ab-login .welcome-apk { margin-top: 2px; color: inherit; }
+
+/* "Need help?" under the sign-up / sign-in prompt (always visible, also when the prompt is hidden). */
+.ab-login .help-link { position: relative; z-index: 1; display: block; width: fit-content; margin: 12px auto 0; padding: 4px 6px; color: #e7c5cf; font-size: 13px; font-weight: 600; text-decoration: none; text-underline-offset: 3px; transition: color .15s; }
+.ab-login .help-link:hover { color: #fff; text-decoration: underline; }
+.ab-login .help-link:focus-visible { outline: 3px solid #e0b5c2; outline-offset: 2px; border-radius: 6px; }

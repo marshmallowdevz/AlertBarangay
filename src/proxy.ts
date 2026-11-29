@@ -60,7 +60,8 @@ export async function proxy(request: NextRequest) {
   if (!maintenanceMode && pathname === "/maintenance") return redirectTo("/");
   if (maintenanceMode) {
     const authRoute = pathname === "/login" || pathname === "/auth" || pathname.startsWith("/auth/") || pathname === "/api/auth" || pathname.startsWith("/api/auth/");
-    if (authRoute || pathname === "/maintenance") return response;
+    // The public Help page stays reachable so people can still contact the administrator.
+    if (authRoute || pathname === "/maintenance" || pathname === "/help") return response;
 
     const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
     const isAdminApi = pathname === "/api/admin" || pathname.startsWith("/api/admin/");
