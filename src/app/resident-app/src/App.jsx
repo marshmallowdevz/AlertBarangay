@@ -16,6 +16,7 @@ import LogoutConfirm from "./LogoutConfirm";
 import { ProfileMenu } from "@/components/ui/profile-menu";
 import { NATIVE_BACK_EVENT } from "@/components/native/native-back-button";
 import { ApkBanner, ApkInstallDialog, apkLabel, useApkOffer } from "@/components/ui/apk-download";
+import { IosInstallBanner, IosInstallDialog, iosInstallLabel, useIosInstallOffer } from "@/components/ui/ios-install";
 import { AssistantLauncher } from "@/components/assistant/assistant-chat";
 import { BARANGAY_HOTLINE, HOTLINES } from "@/lib/hotlines";
 import { useDmUnreadCount } from "@/components/messages/messenger/use-dm-unread";
@@ -580,6 +581,10 @@ export default function App() {
   const apkOffer = useApkOffer();
   const [apkOpen, setApkOpen] = useState(false);
   const closeApk = useCallback(() => setApkOpen(false), []);
+  // "Add to Home Screen" steps (profile menu); iPhone/iPad browsers only, hidden once opened from the Home Screen.
+  const iosInstallOffer = useIosInstallOffer();
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
+  const closeIosInstall = useCallback(() => setIosInstallOpen(false), []);
   const [toast, setToast] = useState("");
   const [reelItems, setReelItems] = useState([]);
   const [reelsLoading, setReelsLoading] = useState(false);
@@ -1176,6 +1181,7 @@ export default function App() {
                   // Opens Profile with the Manage Profile section expanded (name, picture, account email).
                   { id: "edit", label: tr("Edit profile", language), icon: <UserPen size={16} aria-hidden="true" />, onSelect: () => goTo("profile", { profileSection: "manage" }) },
                   ...(apkOffer.show ? [{ id: "apk", label: apkLabel(language), icon: <Smartphone size={16} aria-hidden="true" />, onSelect: () => setApkOpen(true) }] : []),
+                  ...(iosInstallOffer ? [{ id: "ios-install", label: iosInstallLabel(language), icon: <Smartphone size={16} aria-hidden="true" />, onSelect: () => setIosInstallOpen(true) }] : []),
                 ]}
                 onSignOut={signOut}
                 labels={{
@@ -1195,6 +1201,7 @@ export default function App() {
           {page === "dashboard" && (
             <>
             <ApkBanner lang={language} />
+            <IosInstallBanner lang={language} />
             <DashboardPage
               myCount={myReports.length}
               inProgress={inProgress}
@@ -1400,6 +1407,7 @@ export default function App() {
 
       {toast && <div className="toast" role="status">{toast}</div>}
       <ApkInstallDialog open={apkOpen} onClose={closeApk} lang={language} />
+      <IosInstallDialog open={iosInstallOpen} onClose={closeIosInstall} lang={language} />
       {/* AlertBarangay AI: floating launcher above the bottom nav (hidden where it would cover chat inputs or the map). */}
       <AssistantLauncher
         hidden={mapOpen || page === "reels" || page === "messages"}

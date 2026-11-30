@@ -10,6 +10,7 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useI18n } from "@/lib/i18n/provider";
 import Link from "next/link";
 import { ApkDownloadButton } from "@/components/ui/apk-download";
+import { IosInstallButton } from "@/components/ui/ios-install";
 import type { MessageKey } from "@/lib/i18n/messages";
 import "./login.css";
 
@@ -270,6 +271,7 @@ export default function LoginPage() {
             <button className="welcome-button mobile-signup-cta" type="button" onClick={() => openAuth("sign-up")}>{t("login.welcome.signUp")}</button>
             <button className="welcome-button" type="button" onClick={() => openAuth("sign-in")}>{t("login.welcome.signIn")}</button>
             <ApkDownloadButton lang={lang} className="apk-button welcome-apk" />
+            <IosInstallButton lang={lang} className="ios-button welcome-apk" />
           </div>
           <CardWaves />
         </section>

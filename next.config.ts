@@ -27,9 +27,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Browsers and crawlers that ask for /favicon.ico directly get the generated logo (src/app/icon.tsx).
+  // Browsers and crawlers that ask for /favicon.ico directly get the generated logo (src/app/icon.tsx),
+  // and iOS asking for the conventional apple-touch-icon paths gets the 180x180 one (src/app/apple-icon.tsx).
   async rewrites() {
-    return [{ source: "/favicon.ico", destination: "/icon/32" }];
+    return [
+      { source: "/favicon.ico", destination: "/icon/32" },
+      { source: "/apple-touch-icon.png", destination: "/apple-icon" },
+      { source: "/apple-touch-icon-precomposed.png", destination: "/apple-icon" },
+    ];
   },
 };
 

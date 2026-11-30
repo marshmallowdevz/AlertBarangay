@@ -13,11 +13,22 @@ import "leaflet/dist/leaflet.css";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
+  // iPhone/iPad "Add to Home Screen" opens full screen. The 180x180 apple-touch-icon is src/app/apple-icon.tsx.
+  // "default" status bar: pages don't pad for the notch, so "black-translucent" would put content under it.
   appleWebApp: { capable: true, title: "AlertBarangay", statusBarStyle: "default" },
+  // Next only emits the newer "mobile-web-app-capable"; iOS before 17.4 still looks for the apple- one.
+  other: { "apple-mobile-web-app-capable": "yes" },
   title: { default: "AlertBarangay", template: "%s | AlertBarangay" },
   description: "Report emergencies and coordinate barangay response.",
   robots: { index: false, follow: false },
 };
+
+/*
+ * Home-screen install is offered on iPhone/iPad only (components/ui/ios-install.tsx); Android gets
+ * the .apk. The manifest alone makes Chrome treat the site as installable, so cancel its own
+ * install banner. Runs before hydration because Chrome can fire the event early.
+ */
+const installPromptGuard = `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();});`;
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -35,6 +46,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           id="theme-boot"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: themeBootScript }}
+        />
+        <Script
+          id="install-prompt-guard"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: installPromptGuard }}
         />
       </head>
       <body>

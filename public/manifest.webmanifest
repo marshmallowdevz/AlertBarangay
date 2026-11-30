@@ -2,7 +2,7 @@
   "name": "AlertBarangay",
   "short_name": "AlertBarangay",
   "description": "Report emergencies and coordinate barangay response.",
-  "start_url": "/dashboard",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#4A101E",
