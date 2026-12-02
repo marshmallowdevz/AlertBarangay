@@ -1,0 +1,92 @@
+/* Public Help & Support page (/help). Same palette and wave footer as the sign-in card.
+   Every rule is scoped under .ab-help so it can't clash with globals.css. */
+.ab-help {
+  --bg: #1f0c0f;
+  --surface: #2d1418;
+  --surface-2: #381a20;
+  --line: rgba(255, 228, 236, .12);
+  --ink: #f6e6eb;
+  --muted: #c9aab3;
+  --rose: #d28da3;
+  --rose-light: #f1d0d9;
+  --wine: #551a2a;
+  color-scheme: dark;
+  position: relative; min-height: 100dvh; margin: 0; display: grid; place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 18% 10%, #4a1724 0%, #2a0f15 45%, var(--bg) 100%);
+  color: var(--ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ab-help *, .ab-help *::before, .ab-help *::after { box-sizing: border-box; }
+.ab-help .help-lang { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 5; }
+
+.ab-help .help-shell { width: min(100%, 480px); display: grid; gap: 14px; }
+.ab-help .help-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 999px;
+  color: #e7c5cf; font-size: 14px; font-weight: 600; text-decoration: none; transition: background .15s, color .15s;
+}
+.ab-help .help-back:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.ab-help .help-back:focus-visible { outline: 3px solid #e0b5c2; outline-offset: 2px; }
+
+.ab-help .help-panel {
+  position: relative; isolation: isolate; overflow: hidden; padding: 34px 24px 128px;
+  border: 1px solid var(--line); border-radius: 28px;
+  background: linear-gradient(150deg, #3a161f 0%, var(--surface) 55%, #25100f 100%);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .45);
+}
+.ab-help .help-header { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.ab-help .help-mark {
+  width: 58px; height: 58px; display: grid; place-items: center; border-radius: 18px;
+  background: linear-gradient(135deg, #c98da1, #70404f); color: #fff; box-shadow: 0 10px 24px rgba(201, 141, 161, .25);
+}
+.ab-help h1 { margin: 6px 0 0; color: var(--rose-light); font-size: clamp(26px, 6vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+.ab-help .help-header p { max-width: 360px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+
+.ab-help .help-cards { position: relative; z-index: 1; display: grid; gap: 12px; margin-top: 26px; }
+.ab-help .help-card {
+  display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 18px; background: rgba(20, 6, 9, .35);
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.ab-help .help-card:hover { border-color: rgba(210, 141, 163, .45); background: rgba(20, 6, 9, .5); }
+.ab-help .help-card-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px 0 0 18px;
+  color: inherit; text-decoration: none;
+}
+.ab-help .help-card-main:focus-visible, .ab-help .help-copy:focus-visible { outline: 3px solid #e0b5c2; outline-offset: -3px; }
+.ab-help .help-card-icon {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px;
+  background: rgba(210, 141, 163, .16); color: var(--rose-light);
+}
+.ab-help .help-card-text { min-width: 0; display: grid; gap: 2px; }
+.ab-help .help-card-label { color: var(--rose); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ab-help .help-card-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .01em; }
+.ab-help .help-card-action { color: var(--muted); font-size: 12.5px; }
+.ab-help .help-card-main:hover .help-card-action { color: #e7c5cf; text-decoration: underline; text-underline-offset: 3px; }
+
+.ab-help .help-copy {
+  flex: none; min-width: 84px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px;
+  border: 0; border-left: 1px solid var(--line); border-radius: 0 18px 18px 0; background: transparent;
+  color: #e7c5cf; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s;
+}
+.ab-help .help-copy:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.ab-help .help-copy.copied { color: #a8e6bd; background: rgba(120, 220, 150, .1); }
+.ab-help .help-copy.failed { color: #ffb4b4; }
+
+.ab-help .help-emergency {
+  position: relative; z-index: 1; display: flex; gap: 10px; align-items: flex-start; margin: 20px 0 0; padding: 12px 14px;
+  border-radius: 14px; background: rgba(255, 120, 130, .1); color: #ffd9de; font-size: 13px; line-height: 1.5;
+}
+.ab-help .help-emergency svg { flex: none; margin-top: 1px; color: #ff9aa6; }
+
+.ab-help .help-waves { position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; display: block; width: 100%; height: 110px; pointer-events: none; }
+.ab-help .help-waves path:nth-child(1) { fill: #d7bdc6; opacity: .9; }
+.ab-help .help-waves path:nth-child(2) { fill: #956477; }
+.ab-help .help-waves path:nth-child(3) { fill: var(--wine); }
+
+@media (max-width: 420px) {
+  .ab-help .help-panel { padding: 28px 16px 112px; border-radius: 24px; }
+  .ab-help .help-card-main { padding: 14px 12px; gap: 12px; }
+  .ab-help .help-card-value { font-size: 15.5px; }
+  .ab-help .help-copy { min-width: 72px; padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .ab-help .help-card, .ab-help .help-copy, .ab-help .help-back { transition: none; } }

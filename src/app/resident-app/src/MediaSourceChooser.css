@@ -1,0 +1,74 @@
+.media-source-picker { position: relative; width: 100%; }
+.media-source-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line, #dfd1d7);
+  border-radius: 9px;
+  color: var(--maroon, #77203e);
+  background: var(--card, #fffdfa);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.media-source-trigger:disabled { opacity: .55; cursor: not-allowed; }
+/* Options expand inline below the button (in the normal flow, pushing content down).
+   A floating popover that opened upward was clipped by scrolling modals on phones. */
+.media-source-options {
+  position: static;
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line, #dfd1d7);
+  border-radius: 12px;
+  color: var(--ink, #35242b);
+  background: var(--card, #fffdfa);
+  box-shadow: 0 6px 18px rgba(25, 12, 18, .12);
+  scroll-margin: 16px;
+  transform-origin: top center;
+  animation: media-source-in .16s ease-out;
+}
+@keyframes media-source-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .media-source-options { animation: none; } }
+.media-source-options > strong { padding: 3px 6px 5px; font-size: .76rem; }
+.media-source-option,
+.media-source-cancel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: .84rem;
+  text-align: left;
+  cursor: pointer;
+}
+.media-source-option:focus-visible,
+.media-source-cancel:focus-visible { outline: 2px solid var(--gold, #c9a227); outline-offset: -2px; }
+.media-source-option:hover,
+.media-source-cancel:hover { background: color-mix(in srgb, var(--maroon, #77203e) 9%, transparent); }
+.media-source-option svg { color: var(--maroon, #77203e); }
+.media-source-cancel { justify-content: center; margin-top: 3px; border-top: 1px solid var(--line, #dfd1d7); border-radius: 0 0 8px 8px; color: var(--muted, #74636a); }
+.media-source-hidden-input { display: none !important; }
+.photo-upload .media-source-trigger { width: min(100%, 260px); min-height: 36px; font-size: .74rem; }
+.incident-field .media-source-trigger { min-height: 40px; }
+
+html[data-theme="dark"] .media-source-options {
+  border-color: #59404a;
+  color: #f4e9ed;
+  background: #282229;
+}
+html[data-theme="dark"] .media-source-option:hover,
+html[data-theme="dark"] .media-source-cancel:hover { background: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .media-source-cancel { border-color: #59404a; color: #c7b5bd; }

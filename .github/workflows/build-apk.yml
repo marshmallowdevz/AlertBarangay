@@ -1,0 +1,62 @@
+# Builds the Capacitor Android debug APK in the cloud (no Android Studio needed locally).
+# Download it from the run's "Artifacts" section: AlertBarangay-apk (a .zip holding app-debug.apk).
+#
+# The APK is a native shell that loads the deployed site (see capacitor.config.ts), so it
+# only needs NEXT_PUBLIC_APP_URL. Override it with a repository variable
+# (Settings > Secrets and variables > Actions > Variables) if the domain changes.
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://alertbarangay.vercel.app' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Capacitor CLI 8 requires Node >= 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Capacitor 8 compiles with Java 21 (sourceCompatibility VERSION_21); Java 17 fails.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Writes capacitor-www/app-url.js (offline page's "Try again"), then runs `npx cap sync android`.
+      - name: Sync Capacitor Android project
+        run: npm run cap:sync
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlertBarangay-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

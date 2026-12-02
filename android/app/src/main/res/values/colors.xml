@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AlertBarangay brand (dark maroon). -->
+    <color name="brand_maroon">#42181C</color>
+    <color name="colorPrimary">#42181C</color>
+    <color name="colorPrimaryDark">#42181C</color>
+    <color name="colorAccent">#D4A843</color>
+</resources>

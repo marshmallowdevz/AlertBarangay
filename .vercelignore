@@ -1,0 +1,23 @@
+# Files the Vercel CLI must not upload (the web build doesn't need them).
+# Local secrets: env vars are set in the Vercel project instead.
+.env
+.env.*
+!.env.example
+
+# Dependencies and local build output (Vercel installs and builds itself)
+node_modules
+.next
+out
+dist
+coverage
+*.tsbuildinfo
+
+# Android app projects (built locally with Android Studio / Gradle, not on Vercel)
+android
+src/app/resident-app/android
+capacitor-www
+
+# Local tooling
+.superpowers
+.idea
+.vscode

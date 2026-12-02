@@ -1,0 +1,101 @@
+/* Shared profile menu (Resident, Official and Admin portals). All classes are prefixed
+   "pm-" and all colours are tokens on .pm-card, so no portal stylesheet can restyle it. */
+
+.pm-wrap { position: relative; display: inline-flex; }
+
+.pm-card {
+  --pm-bg: #ffffff;
+  --pm-border: #ebe3d8;
+  --pm-name: #231815;
+  --pm-email: #7a7067;
+  --pm-text: #2f2522;
+  --pm-icon: #7a6e66;
+  --pm-hover: rgba(35, 24, 21, .05);
+  --pm-danger: #c2272d;
+  --pm-danger-hover: #a51f25;
+  --pm-danger-bg: rgba(220, 38, 38, .08);
+  --pm-cancel-bg: #f3eee7;
+  --pm-cancel-hover: #ebe4da;
+  --pm-cancel-text: #3b302b;
+  --pm-avatar-bg: #f1e5d5;
+  --pm-avatar-text: #68423a;
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+  box-sizing: border-box; width: 272px; max-width: calc(100vw - 24px); padding: 6px;
+  border: 1px solid var(--pm-border); border-radius: 16px; background: var(--pm-bg); color: var(--pm-text);
+  box-shadow: 0 18px 48px rgba(28, 12, 18, .18), 0 2px 8px rgba(28, 12, 18, .08);
+  font-family: inherit; font-size: 14px; line-height: 1.4; text-align: left;
+  transform-origin: top right; animation: pm-in .16s ease-out;
+}
+html[data-theme="dark"] .pm-card {
+  --pm-bg: #1f1f21;
+  --pm-border: rgba(255, 255, 255, .1);
+  --pm-name: #ffffff;
+  --pm-email: #a1a1aa;
+  --pm-text: #f4f4f5;
+  --pm-icon: #d4d4d8;
+  --pm-hover: rgba(255, 255, 255, .05);
+  --pm-danger: #f87171;
+  --pm-danger-hover: #fca5a5;
+  --pm-danger-bg: rgba(239, 68, 68, .1);
+  --pm-cancel-bg: rgba(255, 255, 255, .1);
+  --pm-cancel-hover: rgba(255, 255, 255, .15);
+  --pm-cancel-text: #e4e4e7;
+  --pm-avatar-bg: #3a2f33;
+  --pm-avatar-text: #ead7dd;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3);
+}
+.pm-card *, .pm-card *::before, .pm-card *::after { box-sizing: border-box; }
+@keyframes pm-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+/* Top: avatar, name, email */
+.pm-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; margin-bottom: 6px; border-bottom: 1px solid var(--pm-border); }
+.pm-avatar {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--pm-avatar-bg); color: var(--pm-avatar-text); font-size: 13px; font-weight: 700;
+}
+.pm-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-id { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.pm-id strong, .pm-id small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-id strong { margin: 0; color: var(--pm-name); font-size: 14px; font-weight: 600; }
+.pm-id small { color: var(--pm-email); font-size: 12px; }
+
+/* Action rows */
+.pm-actions { display: grid; gap: 2px; }
+.pm-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 10px 12px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--pm-text);
+  font: inherit; font-size: 14px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.pm-item svg { flex: none; color: var(--pm-icon); transition: color .15s ease; }
+.pm-item:hover, .pm-item:focus-visible { background: var(--pm-hover); color: var(--pm-text); outline: none; }
+.pm-item:focus-visible { box-shadow: inset 0 0 0 2px rgba(212, 168, 67, .7); }
+.pm-item.danger, .pm-item.danger svg { color: var(--pm-danger); }
+.pm-item.danger:hover, .pm-item.danger:focus-visible { background: var(--pm-danger-bg); color: var(--pm-danger-hover); }
+.pm-item.danger:hover svg, .pm-item.danger:focus-visible svg { color: var(--pm-danger-hover); }
+
+/* Inline sign-out confirmation */
+.pm-confirm {
+  display: grid; gap: 10px; padding: 10px 10px 8px; border-radius: 12px; background: var(--pm-danger-bg);
+  animation: pm-confirm-in .18s ease-out;
+}
+@keyframes pm-confirm-in { from { opacity: 0; transform: translateY(-3px); } }
+.pm-confirm p { margin: 0; color: var(--pm-name); font-size: 13px; font-weight: 600; }
+.pm-confirm-actions { display: flex; gap: 8px; }
+.pm-btn {
+  flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; padding: 0 12px; border: 0; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer;
+  transition: background .15s ease, opacity .15s ease;
+}
+.pm-btn.cancel { background: var(--pm-cancel-bg); color: var(--pm-cancel-text); font-weight: 500; }
+.pm-btn.cancel:hover:not(:disabled) { background: var(--pm-cancel-hover); }
+.pm-btn.confirm { background: #dc2626; color: #fff; font-weight: 600; }
+.pm-btn.confirm:hover:not(:disabled) { background: #ef4444; }
+.pm-btn:focus-visible { outline: 2px solid #d4a843; outline-offset: 2px; }
+.pm-btn:disabled { opacity: .7; cursor: wait; }
+.pm-spin { animation: pm-spin .8s linear infinite; }
+@keyframes pm-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-card, .pm-confirm, .pm-spin { animation: none; }
+}

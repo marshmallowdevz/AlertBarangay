@@ -1,0 +1,103 @@
+/* iPhone/iPad "Add to Home Screen" button, banner and steps sheet. Prefixed "ios-" with
+   local tokens so the portal stylesheets can't restyle it (same approach as apk-download.css). */
+
+.ios-overlay, .ios-banner, .ios-button {
+  --ios-bg: #ffffff;
+  --ios-surface: #f7f1e8;
+  --ios-border: #eae1d5;
+  --ios-ink: #241316;
+  --ios-muted: #74666a;
+  --ios-brand: #42181c;
+  --ios-brand-2: #6a2730;
+  --ios-gold: #d4a843;
+  --ios-blue: #0a84ff;
+}
+html[data-theme="dark"] .ios-overlay, html[data-theme="dark"] .ios-banner, html[data-theme="dark"] .ios-button {
+  --ios-bg: #1f1f21;
+  --ios-surface: #2a2629;
+  --ios-border: rgba(255, 255, 255, .1);
+  --ios-ink: #f4f1f3;
+  --ios-muted: #b6adb2;
+  --ios-brand: #7a2039;
+  --ios-brand-2: #9a2f4b;
+}
+
+/* Plain button (login page) */
+.ios-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 0 16px; border: 1px dashed color-mix(in srgb, var(--ios-gold) 70%, transparent); border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.ios-button:hover { background: color-mix(in srgb, var(--ios-gold) 12%, transparent); border-style: solid; }
+
+/* Steps sheet: slides up from the bottom on phones, centred on wider screens (iPad). */
+.ios-overlay {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: end center;
+  background: rgba(18, 6, 9, .5); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  animation: ios-fade .18s ease-out;
+}
+@media (min-width: 600px) { .ios-overlay { place-items: center; padding: 20px; } }
+@keyframes ios-fade { from { opacity: 0; } }
+.ios-dialog {
+  box-sizing: border-box; width: min(440px, 100%); max-height: min(92dvh, 720px); overflow-y: auto;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border: 1px solid var(--ios-border);
+  border-radius: 22px 22px 0 0; background: var(--ios-bg); color: var(--ios-ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35); font-family: inherit; text-align: left;
+  animation: ios-up .24s cubic-bezier(.2, .8, .2, 1);
+}
+@media (min-width: 600px) { .ios-dialog { border-radius: 20px; padding-bottom: 20px; } }
+@keyframes ios-up { from { transform: translateY(24px); opacity: 0; } }
+.ios-dialog *, .ios-dialog *::before, .ios-dialog *::after { box-sizing: border-box; }
+.ios-head { display: flex; align-items: center; gap: 12px; }
+.ios-head h2 { flex: 1; margin: 0; color: var(--ios-ink); font-size: 1.05rem; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; }
+.ios-icon {
+  flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px;
+  background: linear-gradient(135deg, var(--ios-brand-2), var(--ios-brand)); color: #f5eedb;
+}
+.ios-icon.small { width: 36px; height: 36px; border-radius: 11px; }
+.ios-close {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ios-muted); cursor: pointer;
+}
+.ios-close:hover { background: var(--ios-surface); color: var(--ios-ink); }
+.ios-intro { margin: 14px 0 0; color: var(--ios-muted); font-size: .9rem; line-height: 1.55; }
+.ios-steps-title { margin: 20px 0 10px; color: var(--ios-ink); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ios-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ios-steps li {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--ios-surface);
+  color: var(--ios-ink); font-size: .87rem; line-height: 1.45;
+}
+.ios-step-num {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--ios-bg); color: var(--ios-ink); font-size: .75rem; font-weight: 800;
+}
+.ios-step-text { flex: 1; min-width: 0; }
+.ios-step-text strong { font-weight: 700; }
+/* Looks like the control the person is looking for in Safari (iOS system blue). */
+.ios-step-icon {
+  flex: none; min-width: 36px; height: 36px; display: grid; place-items: center; padding: 0 6px; border-radius: 10px;
+  background: var(--ios-bg); color: var(--ios-blue); border: 1px solid var(--ios-border);
+}
+.ios-add-chip { font-size: .82rem; font-weight: 700; }
+.ios-note { margin: 16px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--ios-border); color: var(--ios-muted); font-size: .8rem; line-height: 1.5; }
+
+/* Compact banner (resident dashboard) */
+.ios-banner {
+  display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 10px; border: 1px solid var(--ios-border);
+  border-radius: 16px; background: var(--ios-bg); color: var(--ios-ink); box-shadow: 0 2px 10px rgba(0, 0, 0, .06);
+  animation: ios-fade .2s ease-out;
+}
+.ios-banner-main { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ios-banner-main strong { font-size: .86rem; font-weight: 800; line-height: 1.3; color: var(--ios-ink); }
+.ios-banner-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ios-muted); font-size: .76rem; }
+.ios-banner-get {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: linear-gradient(135deg, var(--ios-brand-2), var(--ios-brand)); color: #fff; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer;
+}
+.ios-banner-x { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: var(--ios-muted); cursor: pointer; }
+.ios-banner-x:hover { background: var(--ios-surface); color: var(--ios-ink); }
+@media (max-width: 380px) { .ios-banner-get { display: none; } }
+
+.ios-button:focus-visible, .ios-close:focus-visible, .ios-banner button:focus-visible { outline: 2px solid var(--ios-gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ios-overlay, .ios-dialog, .ios-banner { animation: none; } }
