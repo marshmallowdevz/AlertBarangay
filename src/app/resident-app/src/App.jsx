@@ -2,11 +2,11 @@ import { lazy, Suspense, useState, useEffect, useRef, useCallback, Fragment } fr
 import {
   Home, FileText, Phone, CircleUserRound, Clapperboard, MessageCircle,
   Flame, Waves, Car, Zap, Trash2, MapPin, Droplets, HeartPulse, ClipboardList, Clock,
-  CheckCircle2, ChevronDown, User, Shield, Copy, Smartphone,
+  CheckCircle2, ChevronDown, User, Shield, ShieldCheck, Copy, Smartphone,
   LockKeyhole, Info, Sun, CircleHelp, ImagePlus, Languages,
   Play, Pause, Volume2, VolumeX,
   // Renamed so the icon doesn't shadow JavaScript's built-in Map (used by `new Map()` below).
-  ArrowLeft, Eye, EyeOff, Map as MapIcon, UserPen, CircleAlert, LoaderCircle,
+  Map as MapIcon, UserPen, CircleAlert, LoaderCircle,
 } from "lucide-react";
 import { supabase, isConfigured, configError } from "./supabaseClient";
 import "./App.css";
@@ -228,12 +228,9 @@ async function residentAccessError(userId) {
     .select("role, is_active")
     .eq("id", userId)
     .maybeSingle();
-  if (error) return "We couldn't verify your account. Check your connection and try again.";
-  if (!data) return "Your account isn't set up yet. Please contact your barangay administrator.";
-  if (data.is_active === false) return "This account has been disabled. Please contact your barangay administrator.";
-  if (data.role !== "resident") {
-    return "This app is for residents only. Barangay officials and admins should sign in on the AlertBarangay web dashboard.";
-  }
+  // Returns a /login?notice= code (see noticeKeys in src/app/login/page.tsx), or "" when allowed.
+  if (error) return "unavailable";
+  if (!data || data.is_active === false || data.role !== "resident") return "role";
   return "";
 }
 
@@ -675,8 +672,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isConfigured && authReady && !session) window.location.replace("/login");
-  }, [authReady, session]);
+    // Signed out (or turned away): go to the main /login landing page. The resident app has no sign-in screen of its own.
+    if (isConfigured && authReady && !session) window.location.replace(authNotice ? `/login?notice=${authNotice}` : "/login");
+  }, [authReady, session, authNotice]);
 
   // Role gate: only resident accounts may use this app.
   useEffect(() => {
@@ -1126,7 +1124,7 @@ export default function App() {
 
   if (!isConfigured) return <SetupNotice detail={configError} />;
   if (!authReady) return <div className="auth-loading">Loading…</div>;
-  if (!session) return <AuthScreen initialError={authNotice} />;
+  if (!session) return <div className="auth-loading">Redirecting to sign in…</div>;
   if (!userId) return <div className="auth-loading">Checking your account…</div>;
 
   return (
@@ -1134,6 +1132,7 @@ export default function App() {
       {/* MAIN */}
       <div className={`main ${page === "reels" ? "reels-main" : ""}`}>
         <header className="topbar">
+          <span className="topbar-brand" role="img" aria-label="AlertBarangay" title="AlertBarangay"><ShieldCheck size={22} aria-hidden="true" /></span>
           <div className="welcome">
             <h1>{language === "fil" ? "Maligayang pagbabalik," : "Welcome back,"} {user.name}!</h1>
             <p>{tr("Stay informed, stay safe.", language)}</p>
@@ -1713,222 +1712,6 @@ function ProfileRow({ icon: Icon, tone = "rose", label, detail, active, onClick 
       {detail && <small>{detail}</small>}
       <ChevronDown className="profile-row-chevron" size={16} aria-hidden="true" />
     </button>
-  );
-}
-
-/* ---------- Get started / Sign up / Log in ---------- */
-
-function AuthScreen({ initialError = "" }) {
-  const [screen, setScreen] = useState("welcome"); // welcome | login | signup
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(initialError);
-  const [notice, setNotice] = useState("");
-  const isSignup = screen === "signup";
-
-  // Show the "residents only" message on the sign-in screen when an official
-  // or admin account was turned away.
-  useEffect(() => {
-    if (!initialError) return;
-    setError(initialError);
-    setScreen("login");
-  }, [initialError]);
-
-  const goScreen = (next) => {
-    setScreen(next);
-    setError("");
-    setNotice("");
-    setShowPw(false);
-  };
-
-  const friendly = (message = "") => {
-    const m = message.toLowerCase();
-    if (m.includes("invalid login")) return "Wrong email or password.";
-    if (m.includes("already registered")) return "That email already has an account. Try logging in.";
-    if (m.includes("not confirmed")) return "Please confirm your email first. Check your inbox.";
-    if (m.includes("rate limit")) return "Too many attempts. Please wait a few minutes and try again.";
-    if (m.includes("password")) return message;
-    return "Something went wrong. Please try again.";
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    setNotice("");
-
-    if (isSignup) {
-      if (fullName.trim().length < 2) {
-        setError("Enter your full name.");
-        return;
-      }
-      if (password.length < 6) {
-        setError("Password must be at least 6 characters.");
-        return;
-      }
-      if (password !== confirm) {
-        setError("Passwords do not match.");
-        return;
-      }
-    }
-
-    setBusy(true);
-    if (isSignup) {
-      const { data, error: err } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { full_name: fullName.trim() } },
-      });
-      setBusy(false);
-      if (err) {
-        setError(friendly(err.message));
-        return;
-      }
-      if (!data.session) {
-        // Email confirmation is turned on in Supabase
-        setScreen("login");
-        setPassword("");
-        setConfirm("");
-        setNotice("Account created. Check your email to confirm it, then log in.");
-      }
-    } else {
-      const { error: err } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      setBusy(false);
-      if (err) setError(friendly(err.message));
-    }
-  };
-
-  /* Screen 1: Get Started */
-  if (screen === "welcome") {
-    return (
-      <div className="auth">
-        <div className="auth-phone">
-          <div className="welcome-top">
-            <div className="welcome-logo"><Shield size={44} /></div>
-            <p className="welcome-brand">AlertBarangay</p>
-            <h1>Get Started</h1>
-            <p className="welcome-sub">Start with sign up or sign in</p>
-            <div className="welcome-actions">
-              <button type="button" className="pill-btn" onClick={() => goScreen("signup")}>
-                Sign up
-              </button>
-              <button type="button" className="pill-btn" onClick={() => goScreen("login")}>
-                Sign in
-              </button>
-            </div>
-          </div>
-
-          <div className="welcome-waves">
-            <svg className="waves" viewBox="0 0 400 210" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M0 80 C 70 10, 140 30, 200 80 S 330 150, 400 50 L400 210 L0 210 Z" fill="#7a1f38" opacity="0.3" />
-              <path d="M0 125 C 90 60, 160 105, 225 135 S 340 170, 400 105 L400 210 L0 210 Z" fill="#7a1f38" opacity="0.55" />
-              <path d="M0 165 C 100 125, 180 158, 260 172 S 360 190, 400 158 L400 210 L0 210 Z" fill="#5a0f24" />
-            </svg>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* Screens 2 and 3: Create account / Welcome back */
-  return (
-    <div className="auth">
-      <div className="auth-phone">
-        <div className="form-head">
-          <button type="button" className="back-btn" onClick={() => goScreen("welcome")} aria-label="Back">
-            <ArrowLeft size={22} />
-          </button>
-          <div className="form-logo"><Shield size={24} /></div>
-          <h1>{isSignup ? "Create Your Account" : "Hello Welcome Back!"}</h1>
-        </div>
-
-        <form className="form-panel" onSubmit={handleSubmit}>
-          {isSignup && (
-            <label className="line-field">
-              <span>Full name</span>
-              <input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                autoComplete="name"
-                placeholder="Juan Dela Cruz"
-              />
-            </label>
-          )}
-
-          <label className="line-field">
-            <span>Email</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              placeholder="you@example.com"
-              required
-            />
-          </label>
-
-          <label className="line-field">
-            <span>Password</span>
-            <span className="pw-wrap">
-              <input
-                type={showPw ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={isSignup ? "new-password" : "current-password"}
-                required
-              />
-              <button
-                type="button"
-                className="pw-toggle"
-                onClick={() => setShowPw((v) => !v)}
-                aria-label={showPw ? "Hide password" : "Show password"}
-              >
-                {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </span>
-          </label>
-
-          {isSignup && (
-            <label className="line-field">
-              <span>Confirm password</span>
-              <span className="pw-wrap">
-                <input
-                  type={showPw ? "text" : "password"}
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </span>
-            </label>
-          )}
-
-          {error && <p className="form-error">{error}</p>}
-          {notice && <p className="form-notice">{notice}</p>}
-
-          <button type="submit" className="pill-btn pill-light" disabled={busy}>
-            {busy ? "Please wait…" : isSignup ? "Sign up" : "Sign in"}
-          </button>
-
-          <p className="form-switch">
-            {isSignup ? "Already have an account?" : "Don't have an account?"}
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => goScreen(isSignup ? "login" : "signup")}
-            >
-              {isSignup ? "Sign in" : "Sign up"}
-            </button>
-          </p>
-        </form>
-      </div>
-    </div>
   );
 }
 

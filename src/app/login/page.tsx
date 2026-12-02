@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import Link from "next/link";
 import { ApkDownloadButton } from "@/components/ui/apk-download";
 import { IosInstallButton } from "@/components/ui/ios-install";
+import { ShieldLogo } from "@/components/ui/shield-logo";
 import type { MessageKey } from "@/lib/i18n/messages";
 import "./login.css";
 
@@ -34,7 +35,11 @@ const noticeKeys: Record<string, MessageKey> = {
   role: "login.notice.role",
   signin: "login.notice.signin",
   unavailable: "login.notice.unavailable",
+  confirmed: "login.notice.confirmed",
+  link: "login.notice.link",
 };
+// Notices that are good news (shown in green), the rest are errors.
+const successNotices = new Set(["signin", "confirmed"]);
 
 function initialHash() {
   if (typeof window === "undefined") return "";
@@ -44,10 +49,6 @@ function initialHash() {
 function initialNotice() {
   if (typeof window === "undefined") return null;
   return new URLSearchParams(window.location.search).get("notice");
-}
-
-function ShieldIcon() {
-  return <svg viewBox="0 0 32 32" fill="none"><path d="M16 3 27 7.5v8.1c0 7.4-4.8 11.5-11 14.4C9.8 27.1 5 23 5 15.6V7.5L16 3Z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /></svg>;
 }
 
 function CardWaves() {
@@ -101,7 +102,7 @@ export default function LoginPage() {
       const supabase = createSupabaseBrowserClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        if (active && notice) setMessage({ kind: notice === "signin" ? "success" : "error", text: t(noticeKeys[notice] ?? noticeKeys.role) });
+        if (active && notice) setMessage({ kind: successNotices.has(notice) ? "success" : "error", text: t(noticeKeys[notice] ?? noticeKeys.role) });
         return;
       }
       const result = await dashboardForUser(supabase, user.id);
@@ -186,7 +187,7 @@ export default function LoginPage() {
         const { data, error } = await withTimeout(supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: `${window.location.origin}/login` },
+          options: { data: { full_name: fullName.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback` },
         }));
         if (error) {
           setMessage({ kind: "error", text: error.status === 0 ? t("login.err.unreachable") : error.message });
@@ -264,7 +265,7 @@ export default function LoginPage() {
       </div>
       <div className="landing-welcome-wrap">
         <section className="landing-welcome" aria-labelledby="welcome-title">
-          <span className="welcome-mark" aria-hidden="true"><ShieldIcon /></span>
+          <span className="welcome-mark" aria-hidden="true"><ShieldLogo /></span>
           <p className="welcome-brand">AlertBarangay</p>
           <h2 id="welcome-title">{t("login.welcome.title")}</h2>
           <div className="welcome-actions">
@@ -281,7 +282,7 @@ export default function LoginPage() {
     <section className="sign-in-panel" aria-labelledby="form-title">
       <div className="form-wrap">
         <button className="auth-back" type="button" aria-label={t("login.back")} onClick={backToLanding}>&larr;</button>
-        <span className="auth-mark" aria-hidden="true"><ShieldIcon /></span>
+        <span className="auth-mark" aria-hidden="true"><ShieldLogo /></span>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1 id="form-title" tabIndex={-1}>{heading}</h1>
         {intro && <p className="intro">{intro}</p>}

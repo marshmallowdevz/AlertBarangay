@@ -6,6 +6,7 @@ import { dashboardForUser } from "@/lib/auth/dashboard-for-user";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import "../../login/login.css";
 import { LoadingButton } from "@/components/ui/loading-button";
+import { ShieldLogo } from "@/components/ui/shield-logo";
 
 type Stage = "checking" | "ready" | "invalid";
 
@@ -48,6 +49,7 @@ export default function ResetPasswordPage() {
   return <main className="ab-login is-auth reset-page">
     <section className="sign-in-panel" aria-labelledby="reset-title">
       <div className="form-wrap">
+        <span className="auth-mark" aria-hidden="true"><ShieldLogo /></span>
         <p className="eyebrow">Account recovery</p>
         <h1 id="reset-title">Choose a new password</h1>
         {stage === "checking" && <p className="intro">Checking your reset link…</p>}

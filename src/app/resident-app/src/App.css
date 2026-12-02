@@ -1339,3 +1339,10 @@ html[data-theme="dark"] .reel-form-error { color: #ffb3bc; }
 @media (prefers-reduced-motion: reduce) { .reel-share-spin { animation: none; } }
 /* Toasts sit above the composer overlay (z-index 79/80) and the bottom nav. */
 .ab-resident-app .toast { z-index: 95; }
+
+/* AlertBarangay logo badge at the left of the resident header. */
+.topbar-brand { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--maroon); color: var(--card); box-shadow: 0 6px 14px rgba(90, 15, 36, 0.18); }
+@media (max-width: 560px) {
+  .topbar-brand { width: 36px; height: 36px; border-radius: 11px; }
+  .topbar-brand svg { width: 19px; height: 19px; }
+}

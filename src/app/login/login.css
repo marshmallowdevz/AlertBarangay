@@ -70,7 +70,10 @@
 .ab-login .form-wrap { position: relative; z-index: 1; }
 .ab-login .auth-back { display: block; margin: 0 0 12px; padding: 0 4px; border: 0; background: transparent; color: var(--rose); cursor: pointer; font-size: 26px; line-height: 1; }
 .ab-login .auth-mark { width: 58px; height: 58px; border-width: 4px; border-radius: 18px; }
-.ab-login.is-auth .auth-mark { display: none; }
+.ab-login.is-auth .auth-mark {      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 40px; height: 40px; border-width: 3px; border-radius: 13px; box-shadow: 0 8px 18px rgba(0,0,0,.3);
+    }
+.ab-login.reset-page .auth-mark { position: static; transform: none; margin: 0 auto; }
 .ab-login .eyebrow { margin: 16px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
 .ab-login .sign-in-panel h1 { margin: 4px 0 6px; color: var(--rose); font-size: clamp(32px, 3.4vw, 40px); font-weight: 900; line-height: 1.08; }
 .ab-login .intro { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.55; }

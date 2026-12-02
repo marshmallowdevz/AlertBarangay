@@ -735,3 +735,7 @@ html[data-theme="dark"] .ann-action.danger:hover{background:#432c2b;border-color
 .ai-trigger:hover{transform:translateY(-1px);box-shadow:0 6px 18px #e8536f33}
 .ai-trigger:focus-visible{outline:3px solid #a87981;outline-offset:2px}
 @media(max-width:720px){.ai-trigger{height:36px;padding:0 8px}.ai-trigger span:last-child{display:none}}
+
+/* Brand lockup on the 404 / error cards (src/app/not-found.tsx, src/app/error.tsx). */
+.status-brand{display:flex;width:fit-content;align-items:center;gap:9px;margin:0 auto 18px;color:var(--ink);font:700 14px Manrope,sans-serif;letter-spacing:-.2px}
+.status-brand .brand-badge{width:34px;height:34px;border-radius:10px;background:var(--maroon);color:var(--cream)}

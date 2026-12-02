@@ -57,7 +57,7 @@ Routing always uses the account's real role in `public.profiles.role`. The Resid
    update public.profiles set role = 'admin', is_active = true where id = 'PASTE_AUTH_USER_UUID_HERE';
    ```
 
-5. In **Authentication > URL Configuration**, add `http://localhost:3000/login` and `http://localhost:3000/auth/reset` (and your deployed equivalents) to the redirect URLs, so sign-up confirmation and password-reset emails work. Keep **Confirm email** turned on.
+5. In **Authentication > URL Configuration**, set **Site URL** to your deployed address (e.g. `https://alertbarangay.vercel.app`). Supabase sends people there whenever a link's redirect isn't allowed, so leaving it on `localhost:3000` breaks confirmation emails on the live site. Under **Redirect URLs**, add `https://<your-domain>/auth/callback` and `https://<your-domain>/auth/reset` (plus `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/reset` for local work), so sign-up confirmation and password-reset emails work. Keep **Confirm email** turned on.
 
 6. Run `npm run dev` and open <http://localhost:3000>.
 

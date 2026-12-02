@@ -1,5 +1,5 @@
 /* AlertBarangay service worker: offline shell + notification clicks. */
-const VERSION = "ab-v2";
+const VERSION = "ab-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 // Only the resident app is kept for offline use, so a resident can still

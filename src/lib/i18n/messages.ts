@@ -92,6 +92,8 @@ const en = {
   "login.notice.role": "Your account doesn't have an active role yet. Contact your barangay administrator.",
   "login.notice.signin": "Please sign in to continue.",
   "login.notice.unavailable": "We couldn't verify your account right now. Please sign in again.",
+  "login.notice.confirmed": "Your email is confirmed. Sign in to continue.",
+  "login.notice.link": "That link is invalid or has expired. Sign in, or sign up again to get a new confirmation email.",
 
   // Shared header
   "nav.dashboard": "Dashboard",
@@ -386,6 +388,8 @@ const fil: Dictionary = {
   "login.notice.role": "Wala pang aktibong tungkulin ang iyong account. Makipag-ugnayan sa administrator ng barangay.",
   "login.notice.signin": "Mag-sign in para magpatuloy.",
   "login.notice.unavailable": "Hindi namin ma-verify ang iyong account ngayon. Pakimag-sign in muli.",
+  "login.notice.confirmed": "Nakumpirma na ang iyong email. Mag-sign in para magpatuloy.",
+  "login.notice.link": "Hindi wasto o expired na ang link na iyon. Mag-sign in, o mag-sign up muli para makakuha ng bagong email ng kumpirmasyon.",
 
   "nav.dashboard": "Dashboard",
   "nav.community": "Komunidad",
@@ -670,6 +674,8 @@ const ceb: Dictionary = {
   "login.notice.role": "Wala pay aktibong katungdanan ang imong account. Kontaka ang administrator sa barangay.",
   "login.notice.signin": "Palihug pag-sign in aron makapadayon.",
   "login.notice.unavailable": "Dili namo ma-verify ang imong account karon. Palihug pag-sign in pag-usab.",
+  "login.notice.confirmed": "Nakumpirma na ang imong email. Pag-sign in aron makapadayon.",
+  "login.notice.link": "Dili balido o expired na kana nga link. Pag-sign in, o pag-sign up pag-usab aron makakuha og bag-ong email sa kumpirmasyon.",
 
   "nav.dashboard": "Dashboard",
   "nav.community": "Komunidad",
